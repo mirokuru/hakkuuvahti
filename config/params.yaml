@@ -47,6 +47,9 @@ change:
   confirm_ratio: 0.6         # ja vähintään tämä osuus ehdokkaan jälkeisistä kelvollisista havainnoista liputettu
   confirm_window_days: 90
   s1_z_threshold: 2.5        # S1 on jo tasoitettu 3 ylilennon mediaanilla
+  sensitive:                 # taso 2: tunnettujen hankkeiden vyöhykkeellä matalammat kynnykset
+    z_threshold: 2.5
+    s1_z_threshold: 2.0
 
 cluster:
   min_area_ha: 0.5
@@ -79,5 +82,12 @@ alerts:
   observed_buffer_m: 400          # havaittu muutos lasketaan ilmoitusalueilta + puskuri (kunnes cluster.py on valmis)
   # Hankkeen vaiheet (datakeskusrekisteri), joissa YVA tai kaava on kesken -> korotus
   yva_open_phases: [esiselvitys, kaavoitus, yva_vireilla]
+  # Taso 2: ensimmäiset merkit hankevyöhykkeellä (herkkä vahvistus)
+  l2_min_ha: 5
+  l2_window_days: 90
+  zone_buffer_m: 400              # maankäyttömuodon muutosta koskevat ilmoitusryhmät + puskuri
+  zone_register_margin_m: 500     # rekisterin pisteestä: säde pinta-alasta (ympyrä) + marginaali
+  zone_register_min_radius_m: 1000
+  same_alert_max_gap_days: 180   # taso 2: myöhempi muutos samalla alueella on uusi hälytys
   # Takautuva testi: ilmoituksen oletettu julkaisuviive saapumisesta (Muhos: ~10 pv)
   publish_lag_days: 10

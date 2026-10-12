@@ -1,4 +1,4 @@
-"""Hälytystasot 1 (paperisignaali) ja 4 (YVA-kynnys lähestyy) (PLAN §11).
+"""Hälytystasot 1 (paperisignaali), 2 (ensimmäiset merkit) ja 4 (YVA-kynnys lähestyy) (PLAN §11).
 
 Hälytys on vihje tutkia asiaa, ei väite laittomuudesta. Tekstit pidetään neutraaleina.
 Hälytyksen tietomalli (JSON) on sopimus käyttöliittymälle; kentät:
@@ -39,6 +39,8 @@ def projects_for(area: config.Area) -> list[dict]:
     h = h[h.id.isin(ids)]
     return [{"nimi": r.nimi, "kunta": r.kunta, "vaihe": r.vaihe, "vaihe_teksti": PHASE.get(r.vaihe, r.vaihe),
              "pinta_ala_ha": None if pd.isna(r.pinta_ala_ha) else float(r.pinta_ala_ha),
+             "sijainti_tyyppi": r.sijainti_tyyppi,
+             "lat": None if pd.isna(r.lat) else float(r.lat), "lon": None if pd.isna(r.lon) else float(r.lon),
              "rekisteri_url": r.rekisteri_url} for r in h.itertuples()]
 
 
@@ -128,22 +130,142 @@ def level1(area, decl, projects, p, asof) -> list[dict]:
     return out
 
 
-def observed_ha(area, geom, asof) -> float | None:
-    """Vahvistettu muutos (change.py) annetun alueen sisällä asof-päivään mennessä."""
+def confirmed(area, band: str, geom, start, end) -> np.ndarray | None:
+    """Pikselit, jotka vahvistuivat (kaista `band`) välillä ]start, end] ja ovat geometrian sisällä."""
     tif = area.out_dir / "muutos.tif"
     if not tif.exists():
         return None
-    import rasterio
     from rasterio import features
 
-    with rasterio.open(tif) as src:
-        conf = src.read(2)  # vahvistus_pvm, päiviä 1970-01-01
-        mask = features.rasterize([(geom, 1)], out_shape=conf.shape, transform=src.transform).astype(bool)
-        px = abs(src.transform.a * src.transform.e) / 1e4
-    lim = (np.datetime64(asof, "D") - np.datetime64("1970-01-01", "D")).astype(int)
-    start = lim - 30 * config.params()["alerts"]["window_months"]
-    ok = mask & np.isfinite(conf) & (conf <= lim) & (conf >= start)
-    return float(ok.sum() * px)
+    from .change import read_band
+
+    try:
+        conf, tr = read_band(tif, band)
+    except ValueError:
+        return None
+    mask = features.rasterize([(geom, 1)], out_shape=conf.shape, transform=tr).astype(bool)
+    e = np.datetime64("1970-01-01", "D")
+    lo = (np.datetime64(pd.Timestamp(start).date(), "D") - e).astype(int)
+    hi = (np.datetime64(pd.Timestamp(end).date(), "D") - e).astype(int)
+    return mask & np.isfinite(conf) & (conf > lo) & (conf <= hi)
+
+
+def _px_ha() -> float:
+    return config.params()["grid"]["resolution"] ** 2 / 1e4
+
+
+def observed_ha(area, geom, asof) -> float | None:
+    """Vahvistettu muutos (change.py) annetun alueen sisällä window_months ajalta asof-päivään."""
+    start = pd.Timestamp(asof) - pd.DateOffset(months=config.params()["alerts"]["window_months"])
+    m = confirmed(area, "vahvistus_pvm", geom, start, asof)
+    return None if m is None else float(m.sum() * _px_ha())
+
+
+def project_zone(area, decl, projects, p, asof=None):
+    """Hankevyöhyke: maankäyttömuodon muutosta koskevat ilmoitusryhmät + puskuri ja rekisterin
+    sijainti (ympyrä, jonka ala vastaa hankkeen pinta-alaa, + marginaali). Herkkä tunnistus
+    (taso 2) on perusteltu vain täällä: muualla se hälyttäisi tavallisista avohakkuista."""
+    from shapely.geometry import Point
+    from shapely.ops import unary_union
+    from pyproj import Transformer
+
+    parts = []
+    # Vain riittävän suuret maankäyttömuodon muutokset: pienet (tontit, tiet) levittäisivät vyöhykkeen
+    if asof is not None and len(decl):  # sama 24 kk ikkuna kuin tasolla 4
+        decl = decl[decl.saapui >= pd.Timestamp(asof, tz="UTC") - pd.DateOffset(months=p["window_months"])]
+    luc = decl[decl.apply(lambda r: _is_luc(r, p) and r.ha >= p["l1_luc_min_ha"], axis=1)] if len(decl) else decl
+    if len(luc):
+        parts.append(luc.union_all().buffer(p["zone_buffer_m"]))
+    tr = Transformer.from_crs(4326, area.crs, always_xy=True)
+    for pr in projects:
+        if pr.get("lat") is None:
+            continue
+        x, y = tr.transform(pr["lon"], pr["lat"])
+        r = np.sqrt((pr["pinta_ala_ha"] or 0) * 1e4 / np.pi)
+        parts.append(Point(x, y).buffer(max(r + p["zone_register_margin_m"], p["zone_register_min_radius_m"])))
+    if not parts:
+        return None
+    return unary_union(parts).intersection(box(*area.bbox))
+
+
+def level2(area, decl, projects, p, asof) -> list[dict]:
+    zone = project_zone(area, decl, projects, p, asof)
+    if zone is None or zone.is_empty:
+        return []
+    start = pd.Timestamp(asof) - pd.Timedelta(days=p["l2_window_days"])
+    m = confirmed(area, "herkka_vahvistus_pvm", zone, start, asof)
+    if m is None:
+        return []
+    from .change import read_band
+
+    conf, tr = read_band(area.out_dir / "muutos.tif", "herkka_vahvistus_pvm")
+    out = []
+    for cl in patch_clusters(m, tr, p["l2_min_ha"]):
+        ha, geom = cl["ha"], cl["geom"]
+        first = pd.Timestamp("1970-01-01") + pd.Timedelta(days=int(np.nanmin(conf[cl["mask"]])))
+        out.append(_level2_alert(area, projects, p, ha, geom, first))
+    return out
+
+
+def patch_clusters(mask: np.ndarray, transform, min_cluster_ha: float) -> list[dict]:
+    """Muutospikselit -> laikut (>= cluster.min_area_ha, 8-naapurusto) -> ryhmät (cluster.buffer_m).
+    Hajanainen kohina ei muodosta laikkuja, joten se ei kerry hälytykseksi (PLAN §4)."""
+    from rasterio import features
+    from scipy import ndimage
+    from shapely.geometry import shape
+    from shapely.ops import unary_union
+
+    c = config.params()["cluster"]
+    px = _px_ha()
+    lab, n = ndimage.label(mask, structure=np.ones((3, 3)))
+    if n == 0:
+        return []
+    sizes = ndimage.sum(mask, lab, index=np.arange(1, n + 1)) * px
+    keep = np.isin(lab, np.flatnonzero(sizes >= c["min_area_ha"]) + 1)
+    if not keep.any():
+        return []
+    r = max(1, int(round(c["buffer_m"] / 2 / config.params()["grid"]["resolution"])))
+    grown = ndimage.binary_dilation(keep, structure=np.ones((3, 3)), iterations=r)
+    glab, gn = ndimage.label(grown, structure=np.ones((3, 3)))
+    out = []
+    for k in range(1, gn + 1):
+        m = keep & (glab == k)
+        ha = float(m.sum() * px)
+        if ha < min_cluster_ha:
+            continue
+        geom = unary_union([shape(g) for g, _ in features.shapes(m.astype(np.uint8), mask=m, transform=transform)])
+        out.append({"ha": ha, "geom": geom, "mask": m})
+    return out
+
+
+def _level2_alert(area, projects, p, ha, geom, first) -> dict:
+    hanke = projects[0]["nimi"] if projects else area.name
+    vaihe = f" Hankkeen vaihe datakeskusrekisterissä: {projects[0]['vaihe_teksti']}." if projects else ""
+    return {
+        "id": f"{area.name}:2:{first.date()}",
+        "alue": area.name, "taso": 2, "tyyppi": "ensimmaiset_merkit",
+        "otsikko": f"Ensimmäisiä merkkejä metsänpeitteen muutoksesta: {_fmt_ha(ha)} ha ({hanke})",
+        "kuvaus": (f"Satelliittiaikasarjassa näkyy hankkeen vyöhykkeellä yhtenäinen metsänpeitteen muutos noin "
+                   f"{_fmt_ha(ha)} ha:n alalla {p['l2_window_days']} päivän aikana (ensimmäinen vahvistus "
+                   f"{_fmt_d(first)}).{vaihe} Tunnistus on tavallista herkempi, joten kyse voi olla myös "
+                   f"tavallisesta metsänhoidosta, myrskytuhosta tai väärästä hälytyksestä."),
+        "jatkotoimi": ("Tarkista muutos uusimmasta Sentinel-2-kuvasta tai ortokuvasta. Jos kyse on raivauksesta, "
+                       "selvitä, liittyykö se hankkeeseen ja onko hankkeen YVA kesken."),
+        "tapahtuma_pvm": str(first.date()),
+        "pinta_ala_ha": round(ha, 1), "pinta_alan_lahde": "havaittu",
+        "korotukset": _escalations(projects, p),
+        "hanke": projects, "geometria": _wgs(geom.simplify(10), area.crs),
+        "todisteet": [{"lahde": "Sentinel-2 ja Sentinel-1 (Copernicus), oma muutostunnistus",
+                       "tunniste": "muutos.tif / herkka_vahvistus_pvm", "url": None,
+                       "kuvaus": "herkkä vahvistus hankevyöhykkeellä, ks. menetelmä"}],
+        "menetelma": (f"Taso 2: herkkä vahvistus (S2 z > {config.params()['change']['sensitive']['z_threshold']}, "
+                      f"S1 z > {config.params()['change']['sensitive']['s1_z_threshold']}, pysyvyysehdot kuten "
+                      f"tavallisesti) hankevyöhykkeellä (maankäyttömuodon muutosta koskevat ilmoitukset "
+                      f">= {p['l1_luc_min_ha']} ha + {p['zone_buffer_m']} m ja datakeskusrekisterin sijainti). "
+                      f"Laikut >= {config.params()['cluster']['min_area_ha']} ha ryhmitellään "
+                      f"{config.params()['cluster']['buffer_m']} m:n etäisyydellä; ryhmä >= {p['l2_min_ha']} ha / "
+                      f"{p['l2_window_days']} pv."),
+    }
 
 
 def groups(gdf: gpd.GeoDataFrame, buffer_m: float) -> list[gpd.GeoDataFrame]:
@@ -224,25 +346,28 @@ def _level4_group(area, luc, projects, p, asof, buf, crs) -> list[dict]:
 
 # ---------------------------------------------------------------- ajo
 
-def _kind(alert_id: str) -> tuple[str, str]:
-    """'alue:4:lahde:ankkuri:raja' -> (lahde, raja)"""
-    parts = alert_id.split(":")
-    return parts[2], parts[-1]
+def _kind(a: dict) -> tuple:
+    """Hälytysten vertailuavain: taso 4 -> (4, lähde, raja), taso 2 -> (2,)."""
+    if a["taso"] == 4:
+        return 4, a["pinta_alan_lahde"], a["id"].split(":")[-1]
+    return (a["taso"],)
 
 
 def _stable_ids(new: list[dict], previous: list[dict]) -> list[dict]:
-    """Ryhmä kasvaa ja yhdistyy ajan myötä, jolloin sen ankkuri voi vaihtua. Tason 4 hälytys
-    tulkitaan samaksi kuin aiempi, jos lähde ja raja ovat samat ja alueet leikkaavat."""
+    """Alueet kasvavat ja yhdistyvät ajan myötä, jolloin ankkuri voi vaihtua. Tason 2 ja 4 hälytys
+    tulkitaan samaksi kuin aiempi, jos tyyppi (ja tasolla 4 lähde ja raja) on sama ja alueet leikkaavat."""
     from shapely.geometry import shape
 
-    prev = [(a["id"], shape(a["geometria"])) for a in previous if a["taso"] == 4]
+    gap = pd.Timedelta(days=config.params()["alerts"].get("same_alert_max_gap_days", 180))
+    prev = [(a["id"], _kind(a), shape(a["geometria"]), pd.Timestamp(a["tapahtuma_pvm"]))
+            for a in previous if a["taso"] in (2, 4)]
     for a in new:
-        if a["taso"] != 4:
+        if a["taso"] not in (2, 4):
             continue
-        kind = _kind(a["id"])
-        g = shape(a["geometria"])
-        for pid, pg in prev:
-            if _kind(pid) == kind and pg.intersects(g):
+        k, g, t = _kind(a), shape(a["geometria"]), pd.Timestamp(a["tapahtuma_pvm"])
+        for pid, pk, pg, pt in prev:
+            # Taso 4 kertyy 24 kk ikkunassa, joten se on sama koko ikkunan ajan; taso 2 on "uusi muutos"
+            if pk == k and pg.intersects(g) and (a["taso"] == 4 or abs(t - pt) <= gap):
                 a["id"] = pid
                 break
     return new
@@ -260,7 +385,10 @@ def run(area_name: str, asof: str | None = None) -> list[dict]:
     if asof:
         known = decl.saapui + pd.Timedelta(days=p["publish_lag_days"])
         decl = decl[known <= pd.Timestamp(asof, tz="UTC")]
-    alerts = level1(area, decl, projects, p, today) + level4(area, decl, projects, p, today)
+    l4 = level4(area, decl, projects, p, today)
+    # Kun havaittu muutos on jo tasolla 4, "ensimmäiset merkit" eivät ole enää uutinen
+    l2 = [] if any(a["pinta_alan_lahde"] == "havaittu" for a in l4) else level2(area, decl, projects, p, today)
+    alerts = level1(area, decl, projects, p, today) + l2 + l4
     alerts.sort(key=lambda a: (-a["taso"], a["tapahtuma_pvm"]))
 
     if asof is None:

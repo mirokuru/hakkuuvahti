@@ -50,3 +50,47 @@ def test_level4_separates_distant_groups():
     # kaksi 100 ha:n aluetta 5 km:n päässä toisistaan: kumpikaan ei yksin ylitä 150 ha
     d = _decl([_row("a", 100, [5], box(0, 0, 1000, 1000)), _row("b", 100, [5], box(6000, 0, 7000, 1000))])
     assert alerts.level4(_Area, d, [], P, "2026-02-15") == []
+
+
+def test_project_zone_from_declarations_and_register():
+    from pyproj import Transformer
+
+    lon, lat = Transformer.from_crs(3067, 4326, always_xy=True).transform(500000, 7000000)
+
+    class A(_Area):
+        bbox = (495000, 6995000, 505000, 7005000)
+        crs = "EPSG:3067"
+
+    d2 = _decl([_row("a", 100, [5], box(496000, 6996000, 497000, 6997000)),
+                _row("b", 60, [2], box(503000, 7003000, 504000, 7004000))])
+    z = alerts.project_zone(A, d2, [{"lat": lat, "lon": lon, "pinta_ala_ha": 100}], P)
+    from shapely.geometry import Point
+
+    assert z.contains(Point(496500, 6996500))           # maankäyttömuodon muutos -> vyöhykkeellä
+    assert not z.contains(Point(503500, 7003500))       # tavallinen hakkuu -> ei
+    assert z.contains(Point(500000, 7000000 + 1000))    # rekisterin piste + säde
+
+
+def test_level2_counts_sensitive_change_inside_zone(tmp_path):
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+
+    class A(_Area):
+        name = "t2"
+        bbox = (0, 0, 2000, 2000)
+        crs = "EPSG:3067"
+        out_dir = tmp_path
+
+    day = (np.datetime64("2026-04-10") - np.datetime64("1970-01-01")).astype(int)
+    herkka = np.full((200, 200), np.nan, np.float32)
+    herkka[20:50, 20:50] = day          # 9 ha vyöhykkeellä
+    herkka[150:190, 150:190] = day      # 16 ha vyöhykkeen ulkopuolella
+    with rasterio.open(tmp_path / "muutos.tif", "w", driver="GTiff", height=200, width=200, count=1,
+                       dtype="float32", crs="EPSG:3067", transform=from_origin(0, 2000, 10, 10)) as dst:
+        dst.write(herkka, 1)
+        dst.set_band_description(1, "herkka_vahvistus_pvm")
+    d = _decl([_row("a", 9, [5], box(200, 1500, 500, 1800))])
+    out = alerts.level2(A, d, [], P, "2026-04-20")
+    assert len(out) == 1 and abs(out[0]["pinta_ala_ha"] - 9) < 0.5
+    assert alerts.level2(A, d, [], P, "2026-04-05") == []   # ennen muutosta

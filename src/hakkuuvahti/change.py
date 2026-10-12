@@ -227,6 +227,29 @@ def confirm(events: list[tuple], window_days: int, shape: tuple, n_min: int = 3,
     return {"first": first, "confirm": conf, "nflag": nflag}
 
 
+def events(t2, sc2, snow, t1, sc1, forest, s2_thr, s1_thr):
+    """Havainnot aikajärjestyksessä generaattorina (liputus- ja maskitaulukot tehdään vasta
+    tarvittaessa, jotta useampi vahvistuskierros ei moninkertaista muistinkäyttöä)."""
+    order = [(t, 0, i) for i, t in enumerate(t2.values)]
+    if sc1 is not None:
+        order += [(t, 1, i) for i, t in enumerate(t1.values)]
+    order.sort(key=lambda e: e[0])
+    for t, sn, i in order:
+        if sn == 0:
+            yield t, sc2[i] > s2_thr, np.isfinite(sc2[i]) & forest, ~snow[i], 0
+        else:
+            yield t, sc1[i] > s1_thr, np.isfinite(sc1[i]) & forest, True, 1
+
+
+def read_band(tif: Path, name: str) -> tuple[np.ndarray, object]:
+    """Lue muutos.tif-kaista nimen perusteella (kaistojen järjestys voi muuttua)."""
+    import rasterio
+
+    with rasterio.open(tif) as src:
+        i = list(src.descriptions).index(name) + 1
+        return src.read(i), src.transform
+
+
 # ---------------------------------------------------------------- tulosteet
 
 def forest_mask(area: config.Area, grid: dict) -> np.ndarray:
@@ -275,17 +298,20 @@ def run(area_name: str, use_s1: bool = True) -> dict:
     snow = idx["snow"]
     del idx
 
-    events = [(t, sc2[i] > s2_thr, np.isfinite(sc2[i]) & forest, ~snow[i], 0) for i, t in enumerate(t2.values)]
     sc1, t1 = None, pd.DatetimeIndex([])
     if use_s1 and any((area.cache_dir / "s1").glob("*.nc")):
         log.info("ladataan S1")
         t1, vh, orbit = load_s1(area.cache_dir / "s1", forest.shape)
         sc1 = s1_score(t1, vh, orbit, forest)
         del vh
-        events += [(t, sc1[i] > s1_thr, np.isfinite(sc1[i]) & forest, True, 1) for i, t in enumerate(t1.values)]
-    events.sort(key=lambda e: e[0])
-    log.info("vahvistetaan %d havainnosta", len(events))
-    res = confirm(events, prm["confirm_window_days"], forest.shape, prm["confirm_n"], prm.get("confirm_ratio", 0.6))
+
+    cw, cn, cr = prm["confirm_window_days"], prm["confirm_n"], prm.get("confirm_ratio", 0.6)
+    log.info("vahvistetaan %d havainnosta", len(t2) + len(t1))
+    res = confirm(events(t2, sc2, snow, t1, sc1, forest, s2_thr, s1_thr), cw, forest.shape, cn, cr)
+    # Herkkä vahvistus (taso 2): matalammat kynnykset; käytetään vain tunnettujen hankkeiden vyöhykkeellä
+    sens = prm.get("sensitive", {})
+    res_s = confirm(events(t2, sc2, snow, t1, sc1, forest, sens.get("z_threshold", s2_thr),
+                           sens.get("s1_z_threshold", s1_thr)), cw, forest.shape, cn, cr)
 
     def as_date(a):
         return np.where(a >= 0, a, np.nan).astype(np.float32)
@@ -298,6 +324,7 @@ def run(area_name: str, use_s1: bool = True) -> dict:
             "liputuksia": res["nflag"].astype(np.float32),
             "s2_max_z": np.nanmax(sc2.astype(np.float32), axis=0),
             "metsa": forest.astype(np.float32),
+            "herkka_vahvistus_pvm": as_date(res_s["confirm"]),
         }
     tif = area.out_dir / "muutos.tif"
     write_geotiff(tif, bands, grid, area.crs)

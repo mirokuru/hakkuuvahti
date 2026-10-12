@@ -330,3 +330,26 @@ prioriteettia. Sen olemassaolo hankealueella on kuitenkin oma, varhaisin **häly
 2. S1 pilvisille jaksoille.
 3. Hankealueet ajetaan muutaman päivän välein, ja kerralla haetaan vain uusin kuukausi.
 4. Myöhemmin: S1-koherenssi (SLC) varhaisimmille pienille merkeille, kuten teille ja puupinoille.
+
+### Toteutus ja Muhoksen tulokset (2026-10-12)
+Tasot 1, 2 ja 4 on toteutettu (`alerts.py`, `state.py`). Takautuva viikkoajo Muhokselle 1/2025 → 10/2026:
+
+| Ajo | Taso | Hälytys |
+|---|---|---|
+| 9.4.2025 | 2 | 5 ha muutos hankevyöhykkeen kaakkoiskulmassa: osuu 12/2024 maankäyttömuodon muutoksiin (2 × 6 ha) |
+| 18.6.2025 | 2 | 5 ha muutos: osuu tavalliseen hakkuuilmoitukseen 4/2025 (todellinen muutos, ei hanke) |
+| **11.2.2026** | **4** | **342 ha ilmoitettua maankäyttömuodon muutosta > 200 ha, YVA kesken** |
+| 11.2.–23.9.2026 | 1 | 10 ilmoitusta (5–208 ha), kaikki maankäyttömuodon muutoksia |
+| **15.4.2026** | **2** | **17 ha ensimmäisiä merkkejä** (S2 näkee raivauksen 11.4.) |
+| 3.5.2026 | (A) | ≥ 50 ha vahvistettu (taso 3 toteuttamatta hälytyksenä) |
+| 10.6. / 17.6.2026 | 4 | havaittu 199 ha / 227 ha |
+
+Tason 2 periaatteet:
+- **Herkkä vahvistus:** S2 z 2,5, S1 z 2,0 ja pysyvyysehdot kuten tavallisesti. Sitä käytetään vain hankevyöhykkeellä,
+  joka koostuu 24 kk:n maankäyttömuodon muutoksista (≥ 5 ha, +400 m) ja rekisterin sijainnista.
+- **Yhtenäisyys:** laikut ≥ 0,5 ha ryhmitellään 400 m:n etäisyydellä, ja hälytys syntyy, kun ryhmä on ≥ 5 ha. Ensimmäinen
+  versio ilman laikkusääntöä hälytti hajanaisesta kohinasta (1 % vyöhykkeestä → 21 ha).
+- **Vaimennus:** taso 2 vaimennetaan, kun alueella on jo tason 4 havaittu hälytys.
+  Myöhempi muutos samalla alueella on uusi hälytys vasta yli 180 päivän päästä.
+- **Tarkkuus:** tason 2 hälytykset ovat todellisia muutoksia, mutta kaikki eivät liity hankkeeseen.
+  Ne ovat vihjeitä, jotka tarkistetaan kuvasta.
