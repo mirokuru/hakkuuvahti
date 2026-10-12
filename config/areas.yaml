@@ -1,0 +1,22 @@
+# Tutkimusalueet, EPSG:3067 (ETRS-TM35FIN), [xmin, ymin, xmax, ymax]
+crs: EPSG:3067
+
+areas:
+  muhos:
+    role: positive   # tunnettu laaja raivaus
+    description: >
+      Googlen (Tuike Finland Oy) datakeskusalue, Pyhänsivu/Pyhänselkä. Metsäkeskuksen
+      ilmoitukset 27.1.–20.4.2026 noin 480 ha (keskipiste n. 26.12 E, 64.83 N). Julkisuudessa
+      raivattu n. 330 ha. LVV:n keskeytysmääräys 7.10.2026.
+    bbox: [453500, 7184500, 463500, 7194500]   # 10 x 10 km
+    s1_resolution: 10   # PoC haettu 10 m:n hilaan
+    known_event:
+      start: 2026-02-01   # ilmoitusten perusteella, tarkennetaan datasta
+      municipality: 494
+    validation:
+      # Vertailualue = metsänkäyttöilmoitukset, joiden hakkuun tarkoitus on maankäyttömuodon
+      # muutos (CUTTINGPURPOSE=5) ja jotka ovat riittävän suuria. Käytetään VAIN validointiin.
+      declarations_from: 2026-01-01
+      cutting_purpose: 5
+      min_declaration_ha: 20
+  # Lisätään: kajaani (positiivinen), vaala (seuranta), kontrollikunta (negatiivinen)

@@ -1,0 +1,286 @@
+# Hakkuuvahti – suunnitelma (v2)
+
+Työkalu, joka tunnistaa satelliittidatasta **laajat ja pysyvät metsänraivaukset** (metsä →
+rakennettu maa) ja ristiintarkistaa ne viranomaisaineistoja vasten. Tulos on lista
+**poikkeamista**, jotka ihminen tarkistaa ja joista voi tarvittaessa ilmoittaa viranomaiselle.
+Laillisuuden arvioi aina viranomainen.
+
+Lähtökohta: Googlen datakeskustyömaa Muhoksella. Siellä hakattiin keväällä 2026 laaja alue
+ennen YVA:n valmistumista.
+
+**Rajaus:** työkalu keskittyy suurhankkeiden maankäytön muutoksiin. Tavallinen
+metsätalouden avohakkuu ei ole kohde. Tämä pitää väärien hälytysten määrän hallittavana ja
+välttää yksityisten metsänomistajien laillisen toiminnan kyttäämisen.
+
+---
+
+## 0. Kriittinen arvio v1:stä ja mitä muutettiin
+
+| # | Ongelma v1:ssä | Korjaus v2:ssa |
+|---|---|---|
+| 1 | Kesä vs. kesä -vertailu → hälytys jopa vuoden viiveellä. Muhoksen maaliskuun hakkuu olisi löytynyt vasta seuraavana kesänä. | Aikasarjamenetelmä: jokaista uutta havaintoa verrataan **saman vuodenajan** pohjatasoon. Lumikuvat käytetään (avohakkuu on lumella kirkas, metsä tumma). Sentinel-1-tutka on osa ydintä, ei jatkokehitystä. |
+| 2 | Metsänkäyttöilmoitus laski prioriteettia (`ilmoitus_ok`). Muhoksen kaltaisessa tapauksessa hakkuulle on voinut olla ilmoitus, ja ongelma oli YVA, ei metsälaki. Työkalu olisi siis piilottanut juuri etsityn tapauksen. | Ilmoitus on vain **lisätieto**, ei suodatin. Prioriteetin ratkaisevat koko, pysyvyys ja klusterin kasvu. |
+| 3 | "Yhtenäinen alue" tulkittiin pikselinaapuruutena. Hanke voi edetä erillisinä lohkoina ja kuukausien aikana. | Klusterointi etäisyyspuskurilla (esim. 300–500 m) ja liukuvalla aikaikkunalla (24 kk). Pinta-alat kumuloidaan. |
+| 4 | Pysyvyyden ("ei uudelleenkasvua") toteaminen vie kuukausia. | Kaksiportainen hälytys: **A = laaja tuore raivaus** heti ja **B = maankäytön muutos vahvistettu** myöhemmin. |
+| 5 | Validoinnissa oli vain yksi positiivinen tapaus → ylisovitus. | Positiiviset tapaukset, negatiiviset kontrollit ja mittarit (ks. kohta 7). |
+| 6 | SCL-pilvimaski on heikko, ja pilvenvarjot näkyvät "hakkuina". | Parempi pilvimaski (s2cloudless / OmniCloudMask) ja vaatimus, että muutos näkyy ≥ 2 erillisessä havainnossa tai S1:ssä. |
+| 7 | Sentinel-1 oli merkitty requester pays -datana. | Käytetään Microsoft Planetary Computerin `sentinel-1-rtc`-kokoelmaa (ilmainen, maastokorjattu) tai Copernicus Data Spacea. |
+| 8 | Tietosuojaa ei käsitelty. Kiinteistötunnuksesta saa omistajan selville. | Omistajatietoja ei haeta eikä tallenneta. Kiinteistötunnusta käytetään vain sisäisesti, eikä sitä julkaista. Kohteet ovat suurhankkeita, eivät yksityishenkilöitä. |
+| 9 | Ryhtin ja kaavojen puuttumisesta pääteltiin liikaa. | Ryhti on positiivinen todiste (lupa löytyy). Puuttuminen ei todista mitään, koska vanhoja kaavoja ja lupia puuttuu. |
+| 10 | Pyörä keksitään uudelleen. | Verrataan valmiisiin tuotteisiin (GFW / OPERA DIST-ALERT, Metsäkeskuksen omat muutostulkinnat). Ne voivat toimia ilmaisena ensivaiheen ilmaisimena tai vertailukohtana. |
+| 11 | Datakeskuskuntien lista oli käsin kerätty. | Menetelmä on hankeagnostinen: se löytää minkä tahansa laajan raivauksen (datakeskus, tuulipuisto, kaivos, logistiikka). Kuntalistaa käytetään vain laskennan rajaamiseen alussa. |
+| 12 | Raportoinnin "kenelle ja miten" puuttui. | Ilmoituspaketti ja oikea vastaanottaja (kohta 6). |
+
+---
+
+## 1. Arkkitehtuuri
+
+```
+Havaintodata (S2, S1)  →  muutostunnistus pikseleittäin  →  klusterointi ajassa & tilassa
+       →  luokittelu (metsätalous vs. maankäytön muutos)  →  ristiintarkistus (Metsäkeskus,
+       Ryhti, SYKE, YVA-lista)  →  pisteytys  →  ihmisen tarkistus  →  ilmoituspaketti
+```
+
+Tulos tallennetaan GeoPackageen. Hälytysten tila (uusi / tarkistettu / ilmoitettu /
+väärä hälytys) säilytetään SQLite-taulussa, jotta samaa kohdetta ei hälytetä joka ajolla.
+
+## 2. Data
+
+### Havaintodata
+| Lähde | Kokoelma / osoite | Käyttö |
+|---|---|---|
+| Sentinel-2 L2A | Earth Search `https://earth-search.aws.element84.com/v1`, `sentinel-2-c1-l2a` | Optinen muutos, kasvillisuus, paljas maa, lumi |
+| Sentinel-1 RTC | Planetary Computer STAC `https://planetarycomputer.microsoft.com/api/stac/v1`, `sentinel-1-rtc` (allekirjoitus `planetary-computer`-paketilla) | Pilvetön ja ympärivuotinen. Raivaus näkyy takaisinsironnan muutoksena (VH-kanava). |
+| Vaihtoehto | Copernicus Data Space (openEO, ilmainen tunnus) | Laskenta palvelimella, kun skaalataan koko Suomeen |
+
+### Viranomaisaineistot
+| Aineisto | Rajapinta | Rooli |
+|---|---|---|
+| Metsänkäyttöilmoitukset | WFS `https://avoin.metsakeskus.fi/rajapinnat/v1/forestusedeclaration/ows` | Lisätieto: hakkuutapa, saapumisaika. **Ei suodatin.** |
+| Metsämaski | `https://avoin.metsakeskus.fi/rajapinnat/v2/forestmask/ows` | Analyysin rajaus metsään |
+| Latvusmalli, uusin | `https://avoin.metsakeskus.fi/rajapinnat/v1/CHM_newest/ows` | Varmistus: oliko alueella puustoa ennen |
+| Metsävarakuviot | WFS `https://avoin.metsakeskus.fi/rajapinnat/v2/stand/ows` | Lisätieto |
+| Suojelu- ja Natura-alueet | SYKE WFS `https://paikkatiedot.ymparisto.fi/geoserver/inspire_ps/wfs` (+ `sykeuserid`) | Herkkyys |
+| Pohjavesialueet | SYKE (tarkista taso GetCapabilitiesista) | Herkkyys (vesistövaikutukset, vrt. Muhoksen hulevedet) |
+| Kaavat, hankerakennukset | Ryhti, OGC API Features (ryhti.syke.fi) | Positiivinen todiste luvasta tai kaavasta |
+| Kiinteistörajat, ortokuvat | MML (API-avain on) | Ihmisen tarkistus |
+| YVA-hankkeet | Raavitaan ymparisto.fi/yva-hankkeet (nimi, kunta, vaihe). Tarkista käyttöehdot ja robots.txt. | Kuntatason osuma ja konteksti |
+
+Metsäkeskus uudistaa tietomalliaan, joten kenttänimet ja versiot (`v1`/`v2`) tarkistetaan
+GetCapabilitiesista. Rajapintakerros kirjoitetaan niin, että vaihtuva versio on konfiguraatiossa.
+
+## 3. Muutostunnistus (`change.py`)
+
+**Pohjataso:** pikselikohtainen tavallinen arvo kolmelle vuodenajalle (kasvukausi, lumikausi,
+siirtymäkausi) edellisten 2–3 vuoden ajalta, mediaani ja hajonta.
+
+**Jokainen uusi havainto** verrataan saman vuodenajan pohjatasoon:
+- Kasvukausi: NDVI- ja NBR-pudotus, BSI-nousu (paljas maa).
+- Lumikausi: kirkkauden ja NDSI:n nousu metsäpikselissä. Avohakkuu näkyy lumella vaaleana, kun
+  ehjä metsä on tumma. Pohjoisen kaamosaika (matala aurinko) jätetään pois.
+- Sentinel-1: VH-takaisinsironnan pysyvä lasku verrattuna pohjatasoon, laskettuna useammasta peräkkäisestä kuvasta pilkkukohinan takia.
+
+**Vahvistus:** pikseli merkitään muuttuneeksi vasta, kun muutos näkyy ≥ 2 erillisessä
+havainnossa tai yhdessä S2-havainnossa ja S1:ssä. Tämä karsii pilvet, varjot ja yksittäiset häiriöt.
+
+Yksinkertainen versio ensin (z-pistemäärä pohjatasosta). Jos tarvitaan, myöhemmin
+kirjallisuuden aikasarjamenetelmä (esim. CCDC- tai BFAST-tyyppinen).
+
+## 4. Klusterointi ja luokittelu (`cluster.py`)
+
+- Muuttuneet pikselit polygoneiksi, minimiala 0,5 ha.
+- **Klusterointi:** polygonit, jotka ovat alle 300–500 m päässä toisistaan ja muuttuneet
+  24 kk ikkunan sisällä, kuuluvat samaan klusteriin. Klusterille lasketaan kumulatiivinen
+  pinta-ala ja kasvunopeus.
+- **Luokittelu metsätalous vs. maankäytön muutos** (sääntöpohjainen aluksi):
+  - paljas maa (BSI) pysyy korkeana yli kasvukauden → muutos
+  - kasvillisuus palaa (NDVI nousee) → metsätalous
+  - vettä (NDWI) altaissa tai ojissa, suoraviivaiset rakenteet → muutos
+  - Ryhtissä hankerakennuksia → muutos (laillisen hankkeen todiste)
+- Luokittelun epävarmuus raportoidaan, ei piiloteta.
+
+## 5. Pisteytys (`score.py`)
+
+Hälytystasot:
+- **A – laaja tuore raivaus:** klusteri ≥ 50 ha tai kasvaa > 20 ha/kk. Annetaan heti, pysyvyyttä ei tarvita.
+- **B – maankäytön muutos vahvistettu:** A + muutosluokka vahvistunut seuraavalla kasvukaudella.
+- **Korotukset:**
+  - Klusteri lähestyy tai ylittää 200 ha (YVA-laki 252/2017, liite 1, kohta 2 f, ks. alla).
+  - Suojelu-, Natura- tai pohjavesialue alle 1 km päässä.
+  - Kunnassa on vireillä oleva YVA-hanke, jonka vaihe on kesken.
+  - Ryhtistä ei löydy lupaa tai kaavaa. Heikko signaali, ks. arvio #9.
+- Metsänkäyttöilmoituksen olemassaolo **ei laske** pistemäärää. Se näytetään tarkistajalle.
+
+Kynnysarvot (50 ha, 20 ha/kk, 300–500 m) ovat alkuarvauksia ja ne säädetään validoinnissa.
+
+### Oikeudellinen peruste: YVA-laki 252/2017, liite 1, kohta 2 f
+ELY-keskuksen lausunnon (POPELY/1470/2025) mukaan kohta koskee hankkeita, joissa **yli 200 ha
+yhtenäiseksi katsottavan alueen metsä-, suo- tai kosteikkoluonto muutetaan pysyväisluonteisesti**
+jollakin seuraavista tavoista:
+1. uudisojitukset tai ojittamattomien soiden ja kosteikkojen kuivattaminen
+2. puuston pysyvä poistaminen
+3. uudistaminen Suomen luontaiseen lajistoon kuulumattomilla puulajeilla
+
+Seuraukset suunnitelmalle:
+- **Ojitus ja kuivatus kuuluvat samaan kynnykseen.** Lisää tunnistus uusille ojille ja ojittamattomien
+  soiden kuivumiselle, esim. NDWI- ja kosteusmuutokset sekä Metsäkeskuksen virtausverkko vertailuna. Pinta-alat
+  lasketaan yhteen puuston poiston kanssa samassa klusterissa.
+- **"Yhtenäiseksi katsottava" on tulkintakysymys.** Klusterointi (300–500 m, 24 kk) on perusteltu, mutta
+  raportissa kerrotaan käytetty sääntö.
+- **3 § 2 mom., yksittäistapausharkinta:** YVA voi tulla sovellettavaksi myös alle 200 ha:n hankkeessa,
+  jos vaikutukset ovat rinnastettavia (herkkä ympäristö, yhteisvaikutukset). Tämä perustelee A-hälytyksen
+  50 ha:n rajan ja herkkyyskorotukset.
+- Tarkka sanamuoto tarkistetaan vielä Finlexistä ennen julkaisua.
+
+### Seurantakohde: Vaala
+Googlea edustavan Tuike Finland Oy:n Vaalan datakeskushanke: hankealue on noin 460 ha, ja puiden kaato
+on suunniteltu talvelle 2026–2027. Ilmoitettu kaatoala on enintään noin 170 ha eli alle 200 ha:n rajan
+(Kaleva). Hyvä seurantakohde: pysyykö kumulatiivinen muutospinta-ala ilmoitetussa?
+
+## 6. Tuloste, tarkistus ja ilmoittaminen (`report.py`)
+
+- `out/<alue>/hälytykset.gpkg` QGIS:iin: klusterit, ajallinen kehitys ja ristiintarkistuksen tulokset.
+- **Tarkistusnäkymä:** HTML-sivu hälytystä kohden, jossa on ennen/jälkeen-kuvat (S2), pinta-alan
+  kehitys ajassa, ristiintarkistuksen tulokset ja linkki MML:n ortokuvaan.
+- **Ilmoituspaketti** (PDF tai sähköpostiluonnos) tarkistetusta hälytyksestä: sijainti,
+  ajankohdat, pinta-ala, kuvat ja neutraali kuvaus ("havaittu n. X ha:n raivaus, emme löytäneet
+  tietoa…"). Väitteitä laittomuudesta ei esitetä.
+- **Vastaanottajat asiatyypin mukaan:**
+  - YVA tai hankkeen laajuus → Lupa- ja valvontavirasto (yleisöilmoitus)
+  - hakkuu → Metsäkeskus
+  - vesistö- tai maa-ainesvaikutukset → kunnan ympäristönsuojeluviranomainen
+- Julkinen kartta vasta, kun väärien hälytysten osuus tunnetaan. Silloin vain tarkistetut tapaukset ja sanamuotona "havainto".
+
+## 7. Validointi
+
+- **Positiiviset:** Muhos (raivaus alkoi maaliskuussa 2026) ja Kajaani. Lisäksi muita tunnettuja laajoja
+  raivauksia, kuten tuulipuistojen, kaivosten ja logistiikkakeskusten rakentaminen. Näistä tiedetään, että ne ovat maankäytön muutoksia.
+- **Mittari 1, viive:** monenko päivän päästä ensimmäinen A-hälytys tulee raivauksen alusta? Tavoite on alle 30 päivää.
+- **Negatiiviset kontrollit:** tavallinen metsätalouskunta ilman suurhankkeita. Kuinka monta A-hälytystä syntyy?
+  Jokainen on väärä hälytys tai aidosti kiinnostava havainto.
+- **Mittari 2, tarkkuus:** satunnaisotos hälytyksistä tarkistetaan ortokuvista. Tavoitteena on, että tarkistajan työmäärä
+  pysyy järkevänä (esim. alle 10 hälytystä/kunta/vuosi).
+- **Vertailu:** kattavatko DIST-ALERT tai muut valmiit tuotteet samat tapaukset? Jos kattavat, niitä voi käyttää
+  ensivaiheen ilmaisimena, ja oma työ keskittyy luokitteluun, klusterointiin ja ristiintarkistukseen.
+- **Kalibrointi:** kaikki kynnysarvot pidetään `config/params.yaml`:ssa, ja validointiajo tallentaa tulokset vertailua varten.
+
+## 8. Skaalaus
+
+1. Muhos, 10 × 10 km (PoC)
+2. Datakeskuskunnat ja kontrollikunnat
+3. Koko Suomi. Laskenta siirretään openEO:lle tai muulle palvelinpuolen laskennalle, koska S2/S1-aikasarjat
+   koko maasta ovat liian raskaita paikallisesti ladattaviksi. Earth Searchin COG-tiedostot ovat
+   AWS us-west-2:ssa, joten Euroopasta lukeminen on hidasta isoilla alueilla.
+
+Ajastus: kuukausittain tai S1:n tahdissa, ja sähköposti uusista A- ja B-hälytyksistä.
+
+## 9. Tietosuoja ja vastuu
+
+- Omistajatietoja ei haeta. Kiinteistötunnuksia ei julkaista.
+- Tallennetaan vain avointa dataa ja omia johdannaisia. Lähteiden käyttöehdot ja lisenssit kirjataan `SOURCES.md`:hen.
+- Jokaisessa raportissa on menetelmäkuvaus ja epävarmuus.
+
+---
+
+## Repon rakenne
+
+```
+hakkuuvahti/
+  PLAN.md
+  SOURCES.md
+  pyproject.toml
+  config/
+    areas.yaml        # tutkimusalueet (PoC, kontrollit)
+    params.yaml       # kaikki kynnysarvot
+    sources.yaml      # rajapintaosoitteet ja versiot
+  src/hakkuuvahti/
+    fetch_s2.py  fetch_s1.py  fetch_ref.py   # havainto- ja viranomaisdata
+    baseline.py  change.py                   # pohjataso, muutostunnistus
+    cluster.py   score.py                    # klusterointi, luokittelu, pisteytys
+    report.py    state.py                    # tulosteet, hälytysten tila (SQLite)
+    cli.py
+  data/cache/
+  out/
+  tests/
+```
+
+Riippuvuudet: `pystac-client odc-stac planetary-computer rioxarray xarray dask geopandas shapely
+rasterio owslib pyyaml requests` (+ myöhemmin `s2cloudless` tai `omnicloudmask`)
+
+## Ensimmäiset tehtävät Claude Codelle
+
+1. Luo repo ja `config/sources.yaml`. Hae GetCapabilities / collections kaikista
+   viranomaisrajapinnoista, kirjaa tasojen nimet ja kentät, ja testaa että MML- ja SYKE-avaimet toimivat.
+2. `fetch_s2.py` + `fetch_s1.py` Muhoksen 10 × 10 km alueelle, 2023-01 → nyt.
+3. `baseline.py` + `change.py`: z-pistemäärä vuodenaikaa kohden. Tavoitteena on nähdä, millä päivämäärällä
+   Muhoksen raivaus ensimmäisen kerran ilmaantuu. Tallenna aikasarjakuva ja muutos-GeoTIFF QGIS:iin.
+4. Vasta tämän jälkeen klusterointi, pisteytys ja raportit.
+
+---
+
+## 10. Päivitys 2026-10-12: käyttäjät, kattavuus ja hankelista
+
+### Käyttäjät ja tarkoitus
+Palvelu antaa **järjestöille, toimittajille ja aktiiveille vihjeitä** tilanteista, joita kannattaa
+tutkia tarkemmin. Arvo syntyy tarkistusvirrasta (hälytys → perusteltu, neutraali ilmoituspaketti),
+ei kartasta. Siksi tarkkuus menee kattavuuden edelle: vähän ja hyviä vihjeitä.
+
+### Käyttöliittymä vaiheittain
+1. **Nyt:** QGIS ja `report.py`:n staattiset HTML-sivut hälytystä kohden. Riittää validointiin.
+2. **Kun väärien hälytysten osuus tunnetaan:** kevyt tarkistussovellus pienelle luotetulle
+   porukalle. Putki tuottaa `alerts.json`-tiedoston ja kuvat, ja sovellus näyttää ne ja tallentaa tilamuutokset
+   (*tarkistettu / väärä hälytys / ilmoitettu*). Vaihtoehto: luontokartoittaja-appin pino (Vite, Mapbox, Vercel).
+3. **Myöhemmin:** sähköpostitilaus kunnittain ja julkinen kartta, jossa on vain tarkistetut havainnot sanamuodolla "havainto".
+
+Lukitaan jo nyt **hälytyksen tietomalli** JSON-sopimuksena (tunniste, tila, klusterin geometria
+ajassa, todisteet, lähteet), jotta käyttöliittymän voi vaihtaa analyysiin koskematta.
+Ennen julkista versiota ratkaistaan ylläpitäjä (henkilö tai yhdistys), joka vastaa tarkistuksista.
+
+### Kattavuus: kaksi kerrosta
+Mitattu Muhoksesta: 100 km² ja 2023-01 → nyt vievät noin 2,6 GB (S2 noin 40 MB/kk, S1 10 m noin 30 MB/kk).
+Ensihaku kestää noin 45 min ja kuukausipäivitys pari minuuttia.
+
+| Kattavuus | Tila | Ensihaku | Kk-päivitys | Paikallisesti? |
+|---|---|---|---|---|
+| ~100 hankealuetta (2 350 km², S1 20 m) | ~40 GB | ~1 vrk | ~3 h | kyllä |
+| Koko Suomen metsät (~2 300 ruutua) | ~6 TB | ~70 vrk | ~3 vrk | ei → openEO tms. |
+
+1. **Hankevahti (nyt):** syvä analyysi tunnetuille hankealueille. Vähän vääriä hälytyksiä ja
+   konkreettinen vihje ("hankealueella X on raivattu N ha, YVA kesken").
+2. **Valtakunnallinen seula (myöhemmin):** kevyt ensivaiheen ilmaisin koko Suomeen (esim. OPERA
+   DIST-ALERT, soveltuvuus tarkistettava), joka etsii vain suuria (> 20–50 ha) uusia raivauksia.
+   Ehdokkaat ajetaan syvän analyysin läpi. Näin löytyvät myös listaamattomat hankkeet (tuulipuistot, kaivokset).
+
+### Hankelista
+- Lähde: [Datakeskushankkeiden kansallinen rekisteri](https://www.datakeskusrekisteri.fi/), CC BY 4.0,
+  `/data/hankkeet.json`. 197 hanketta, joista 150 seurattavassa vaiheessa (esiselvitys, kaavoitus, YVA,
+  lupa, rakenteilla). Rekisteri on yksityishenkilön ylläpitämä esiversio, ja osa sijainneista on arvioita.
+- `hakkuuvahti projects` → `data/hankkeet/hankkeet.gpkg` + `config/watchlist.yaml`:
+  101 tarkastelualuetta. Tarkka sijainti: hankealue + 1 km, vähintään 3 × 3 km. Arvio: 5 × 5 km.
+  Päällekkäiset alueet yhdistetään ja kohdistetaan 100 m:n hilaan.
+- 25 seurattavalta hankkeelta puuttuu sijainti. Paikannetaan paikannimistä MML:n nimistörajapinnalla.
+- Mahdollinen yhteistyö: rekisteri seuraa paperiprosessia ja Hakkuuvahti maastoa. Vihjeet voi linkittää
+  rekisterin hankesivuille.
+
+### Levytila (läppäri, WSL)
+- Todellinen raja on Windowsin C-asema (366 GB vapaana 2026-10-12). WSL:n `df` näyttää virtuaalilevyn
+  ylärajan, ja virtuaalilevy ei pienene itsestään.
+- Haku pysähtyy, jos välimuisti ylittää `storage.max_cache_gb` (60) tai vapaata on alle
+  `storage.min_free_gb` (100).
+- S1 haetaan hankealueille 20 m:n hilaan, mikä vie neljäsosan 10 m:n hilan tilasta.
+
+### Havaintoja toteutuksesta
+- Muhoksen raivaus paikannettiin Metsäkeskuksen ilmoituksista: 27.1.–20.4.2026 noin 480 ha,
+  `CUTTINGPURPOSE=5`. Koodia käytetään myös pienissä kohteissa (tiet, tontit), joten se ei yksin
+  erottele suurhankkeita. Merkitys tarkistetaan Metsäkeskukselta.
+- Metsämaski on tilannekuva (10/2025) ja säilytetään, koska raivatut alueet katoavat päivityksissä.
+- Ryhdissä ei ole Muhoksen kaavoja, mikä vahvistaa arvion #9.
+- Verkkohaut tarvitsevat GDAL-aikakatkaisut, koska muuten yksittäinen luku voi jumittaa koko haun.
+
+### Seuraavat askeleet
+1. Muhoksen validointi: millä päivämäärällä raivaus näkyy, ja paljonko liputuksia syntyy kontrollimetsään.
+2. Kynnysten säätö (`params.yaml`) ja sitten Kajaani, Vaala ja yksi kontrollialue (negatiivinen).
+3. Hankelistan alueiden haku vasta, kun menetelmä toimii muuallakin kuin Muhoksella.
+4. Metsäpitoisuuden esiseula alueille (metsämaski WFS:stä on halpa), jotta kaupunkialueita
+   (Espoo, Helsinki) ei ladata turhaan.
+5. Klusterointi, pisteytys ja hälytyksen tietomalli, sen jälkeen `report.py`.

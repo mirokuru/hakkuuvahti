@@ -1,0 +1,98 @@
+# Rajapintaosoitteet ja tasot. Tarkistettu GetCapabilities/DescribeFeatureType -kyselyillä 2026-10-12.
+# Aja `hakkuuvahti probe` tarkistaaksesi, että osoitteet ja kentät ovat yhä voimassa.
+# Metsäkeskus uudistaa tietomalliaan: versio (v1/v2) on osa osoitetta, ja se vaihdetaan vain tästä.
+
+observation:
+  sentinel2:
+    stac: https://earth-search.aws.element84.com/v1
+    collection: sentinel-2-c1-l2a
+    # Earth Searchin c1-kokoelman assettinimet
+    bands: [blue, green, red, nir, nir08, swir16, swir22, scl]
+  sentinel1:
+    stac: https://planetarycomputer.microsoft.com/api/stac/v1
+    collection: sentinel-1-rtc
+    bands: [vv, vh]
+    sign_with: planetary-computer
+
+reference:
+  metsakeskus:
+    base: https://avoin.metsakeskus.fi/rajapinnat
+    forestusedeclaration:
+      # Metsänkäyttöilmoitukset. LISÄTIETO, EI SUODATIN (PLAN #2).
+      url: https://avoin.metsakeskus.fi/rajapinnat/v1/forestusedeclaration/ows
+      service: WFS
+      layer: v1:forestusedeclaration
+      geometry: GEOMETRY
+      fields: [FORESTUSEDECLARATIONNUMBER, DECLARATIONSTATE, AREA, CUTTINGPURPOSE,
+               CUTTINGREALIZATIONPRACTICE, DECLARATIONARRIVALDATE, VALID_NOW]
+      # Havainto 2026-10-12: Muhoksen datakeskusalueen ilmoituksilla CUTTINGPURPOSE=5,
+      # CUTTINGREALIZATIONPRACTICE=9. Koodien merkitys tarkistettava Metsäkeskuksen koodistosta.
+    forestmask:
+      url: https://avoin.metsakeskus.fi/rajapinnat/v2/forestmask/ows
+      service: WFS          # myös WMS. WCS:ssä ei ole kattavuuksia.
+      layer: v2:forestmask
+      geometry: geom
+      fields: [area, updatetime, forestmask]
+    chm_newest:
+      # Latvusmalli. Vain WMS (renderöity kuva), WCS on tyhjä. Käyttö: ihmisen tarkistus.
+      url: https://avoin.metsakeskus.fi/rajapinnat/v1/CHM_newest/ows
+      service: WMS
+      layer: CHM_newest
+    stand:
+      url: https://avoin.metsakeskus.fi/rajapinnat/v2/stand/ows
+      service: WFS
+      layer: v2:stand
+      geometry: geometry
+      fields: [standid, municipalitynumber, maingroup, developmentclass, meanheight, volume,
+               cuttingrestriction, updatetime]
+
+  syke:
+    # sykeuserid-tunnus suositellaan sovelluskäyttöön (pyydä: gistuki@syke.fi). Toimii ilmankin.
+    userid_env: SYKE_USERID
+    protected_sites:
+      url: https://paikkatiedot.ymparisto.fi/geoserver/inspire_ps/wfs
+      service: WFS
+      geometry: geom
+      layers:
+        # Natura-tasoilla ja kansallisilla suojelualueilla on eri skeemat
+        natura_sac: {layer: inspire_ps:PS.ProtectedSitesSpecialAreaOfConservation, fields: [naturatunnus, nimisuomi, aluetyyppi]}
+        natura_spa: {layer: inspire_ps:PS.ProtectedSitesSpecialProtectionArea, fields: [naturatunnus, nimisuomi, aluetyyppi]}
+        natura_psci: {layer: inspire_ps:PS.ProtectedSitesProposedSiteOfCommunityImportance, fields: [naturatunnus, nimisuomi, aluetyyppi]}
+        lsa_valtio: {layer: inspire_ps:PS.ProtectedSitesValtionOmistamaLuonnonsuojelualue, fields: [lsaluetunnus, nimi, tyyppinimi]}
+        lsa_yksityinen: {layer: inspire_ps:PS.ProtectedSitesYksityistenMaillaOlevaLuonnonsuojelualue, fields: [lsaluetunnus, nimi, tyyppinimi]}
+        eramaa: {layer: inspire_ps:PS.ProtectedSitesEramaaAlue, fields: [lsaluetunnus, nimi, tyyppinimi]}
+    groundwater:
+      url: https://paikkatiedot.ymparisto.fi/geoserver/inspire_ge/wfs
+      service: WFS
+      geometry: geom
+      layers:
+        pohjavesialueet: {layer: inspire_ge:GE.Groundwaterbody, fields: [tunnus, nimi, alueluokka, alueluokka_selite, kuntanimi]}
+        # inspire_ge:GE.Pohjavesialuerajat = rajaviivat (ei tarvita)
+    corine:
+      # Bonus: CORINE-maanpeite, uusin 2024. Hyödyllinen pohjatason maanpeitteeksi.
+      url: https://paikkatiedot.ymparisto.fi/geoserver/inspire_lc/wfs
+      service: WFS
+      layer: inspire_lc:LC.LandCoverSurfaces.2024
+
+  ryhti:
+    # OGC API Features, ei avainta. Max 3000 kohdetta/pyyntö, sivutus next-linkeillä. Päivittyy kerran vrk.
+    # Havainto 2026-10-12: Muhoksen kaavoja (kunta 494) ei löytynyt kaavakokoelmista -> puuttuminen ei todista mitään.
+    base: https://paikkatiedot.ymparisto.fi/geoserver
+    collections:
+      rakennushankkeet: ryhti_building/ogc/features/v1/collections/avoimet_lupa_rakennukset
+      valmiit_rakennukset: ryhti_building/ogc/features/v1/collections/avoimet_rakennukset
+      lupa_rakennukset: ryhti_permit/ogc/features/v1/collections/open_permit_building
+      asemakaavat_voimassa: ryhti_plan/ogc/features/v1/collections/pub_valid_ld_plan_ix_gs
+      asemakaavat_valmisteilla: ryhti_plan/ogc/features/v1/collections/pub_prep_ld_plan_ix_gs
+      yleiskaavat_voimassa: ryhti_plan/ogc/features/v1/collections/pub_valid_lm_plan_ix_gs
+      yleiskaavat_valmisteilla: ryhti_plan/ogc/features/v1/collections/pub_prep_lm_plan_ix_gs
+
+  mml:
+    # Ortokuvat ihmisen tarkistukseen. Avain ympäristömuuttujasta MML_API_TOKEN.
+    key_env: MML_API_TOKEN
+    wmts: https://avoin-karttakuva.maanmittauslaitos.fi/avoin/wmts
+    ortokuva_layer: ortokuva
+
+  yva:
+    url: https://www.ymparisto.fi/fi/osallistu-ja-vaikuta/ymparistovaikutusten-arviointi/yva-hankkeet
+    note: Raavinta toteutetaan myöhemmin. Tarkista käyttöehdot ja robots.txt ensin.

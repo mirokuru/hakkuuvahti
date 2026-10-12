@@ -1,0 +1,62 @@
+# Kaikki kynnysarvot yhdessä paikassa (PLAN §7). Alkuarvauksia, säädetään validoinnissa.
+
+time:
+  start: 2023-01-01
+  end: null            # null = tänään
+  baseline_years: 3    # pohjataso: havainnot ennen analysoitavaa vuotta, enintään näin monta vuotta
+
+grid:
+  resolution: 10       # m
+  chunk: 1024
+
+s2:
+  max_cloud_cover: 80        # STAC-tason esikarsinta, varsinainen maski pikseleittäin
+  min_valid_fraction: 0.2    # kuva hylätään, jos alueesta näkyy vähemmän
+  # SCL-luokat, jotka hylätään: 0 nodata, 1 saturated, 3 cloud shadow, 8-9 cloud, 10 cirrus
+  # (11 = lumi pidetään: lumikuvat ovat ydintä, PLAN #1)
+  scl_mask: [0, 1, 3, 8, 9, 10]
+  dilate_px: 3               # pilvimaskin laajennus pikseleinä
+
+s1:
+  orbit: null                # null = molemmat; aikasarja lasketaan relatiivisen radan mukaan
+  smooth_n: 3                # peräkkäisten kuvien mediaani pilkkukohinaa vastaan
+  resolution: 20             # m; 4x vähemmän levytilaa kuin 10 m, pilkkukohina vaatii tasoitusta joka tapauksessa.
+                             # Alueen voi ohittaa areas.yaml:ssa avaimella s1_resolution.
+
+seasons:
+  # Kuukausi -> vuodenaika. Kaamos (marras-tammi) jätetään S2:ssa pois.
+  growing: [6, 7, 8]
+  transition: [5, 9, 10]
+  snow: [2, 3, 4]
+  skip_s2: [11, 12, 1]
+
+change:
+  z_threshold: 3.0           # |z| pohjatasosta
+  min_baseline_obs: 3        # pikselin pohjatasoon vaadittu havaintojen määrä
+  min_std:                   # hajonnan alaraja, estää jakamisen ~0:lla
+    ndvi: 0.03
+    nbr: 0.03
+    bsi: 0.02
+    ndsi: 0.05
+    bright: 0.02
+    vh_db: 0.75
+  confirm_n: 2               # muutos vahvistetaan >= n erillisessä havainnossa (tai S2+S1)
+  confirm_window_days: 90
+  s1_z_threshold: 2.5        # S1 on jo tasoitettu 3 ylilennon mediaanilla
+
+cluster:
+  min_area_ha: 0.5
+  buffer_m: 400
+  window_months: 24
+
+score:
+  a_area_ha: 50
+  a_growth_ha_per_month: 20
+  yva_threshold_ha: 200
+  sensitive_distance_m: 1000
+
+storage:
+  # Läppärin suojaus: haku pysähtyy, jos jompikumpi raja ylittyy.
+  # Huom. WSL:n virtuaalilevy ei pienene itsestään, vaikka tiedostoja poistetaan.
+  max_cache_gb: 60
+  min_free_gb: 100

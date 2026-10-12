@@ -1,0 +1,1481 @@
+# GENEROITU: hakkuuvahti projects. Älä muokkaa käsin.
+generated: '2026-10-12'
+source: Datakeskushankkeiden kansallinen rekisteri (www.datakeskusrekisteri.fi), CC BY 4.0
+register_updated: '2026-10-12T11:00:30.559794+00:00'
+areas:
+  alajarvi:
+    role: watch
+    bbox:
+    - 336300
+    - 6987000
+    - 341400
+    - 6992100
+    hankkeet:
+    - Alajärven datakeskustontit
+    rekisteri_ids:
+    - b6fc7652-0c78-4570-aad3-fb8d05c572e8
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: true
+  varkaus:
+    role: watch
+    bbox:
+    - 541900
+    - 6912000
+    - 545000
+    - 6915100
+    hankkeet:
+    - APL Varkaus
+    rekisteri_ids:
+    - 4431aa29-85ea-4c49-82f9-3384ae53ded9
+    vaiheet:
+    - lupamenettely
+    sijainti_arvio: false
+  joroinen:
+    role: watch
+    bbox:
+    - 533900
+    - 6895800
+    - 537800
+    - 6899700
+    hankkeet:
+    - Arcem Joroinen, Huutokoski
+    rekisteri_ids:
+    - 8a741947-8f1a-406d-84df-47c73472250a
+    vaiheet:
+    - lupamenettely
+    sijainti_arvio: false
+  kuhmo:
+    role: watch
+    bbox:
+    - 619600
+    - 7107200
+    - 622700
+    - 7110300
+    hankkeet:
+    - Arcem Kuhmo, Mäntymäki
+    rekisteri_ids:
+    - 2a5bbf8a-265f-4035-9e37-8b2f66fca83e
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: false
+  oulu:
+    role: watch
+    bbox:
+    - 430400
+    - 7212100
+    - 435700
+    - 7217300
+    hankkeet:
+    - Arcem Oulu, Ruskonselkä
+    - Borealis Finland, Oulu Ruskonselkä
+    rekisteri_ids:
+    - cd2fd400-cdc2-49d2-bddc-972dd9cf3c8d
+    - b29e82d3-2eab-4c8a-8c8f-b1eb2c46ea05
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: true
+  pyhajarvi:
+    role: watch
+    bbox:
+    - 451900
+    - 7059700
+    - 457000
+    - 7064800
+    hankkeet:
+    - Arcem Pyhäjärvi, Olkkonen
+    rekisteri_ids:
+    - 96010fbe-670b-48f4-a355-852402e25a43
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: true
+  rautalampi:
+    role: watch
+    bbox:
+    - 485800
+    - 6943100
+    - 488900
+    - 6946200
+    hankkeet:
+    - Arcem Rautalampi
+    rekisteri_ids:
+    - 2a2f9784-251d-4e02-9fe9-537a0e11281a
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: false
+  salo:
+    role: watch
+    bbox:
+    - 279100
+    - 6698300
+    - 284200
+    - 6703400
+    hankkeet:
+    - Arcem Salo, Riikki
+    - Regant Salo, Riikki
+    rekisteri_ids:
+    - d82fd857-6213-4d48-bc85-38c489650724
+    - 2cc81bd1-3359-4058-81ff-a60ffa651b0d
+    vaiheet:
+    - esiselvitys
+    - kaavoitus
+    sijainti_arvio: true
+  pori:
+    role: watch
+    bbox:
+    - 223000
+    - 6822000
+    - 228300
+    - 6828200
+    hankkeet:
+    - ASP Pori
+    - Polarnode Pori, Honkaluoto
+    rekisteri_ids:
+    - 84c435bf-e493-44d8-8c1d-c7b0b505bbe6
+    - 180dfb70-44a3-40be-be6b-770fb04ff4e7
+    vaiheet:
+    - lupamenettely
+    sijainti_arvio: true
+  kouvola:
+    role: watch
+    bbox:
+    - 485800
+    - 6734800
+    - 490900
+    - 6739900
+    hankkeet:
+    - atNorth FIN04, Myllykoski
+    rekisteri_ids:
+    - 451ba13c-121c-4b6d-9380-d3f0e523e1c6
+    vaiheet:
+    - rakenteilla
+    sijainti_arvio: true
+  narpio:
+    role: watch
+    bbox:
+    - 205800
+    - 6937700
+    - 210900
+    - 6942800
+    hankkeet:
+    - Aurinkokarhu Närpiö
+    rekisteri_ids:
+    - 0ee06c6b-8006-4b83-a27e-40c0dddc2bde
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: true
+  mikkeli:
+    role: watch
+    bbox:
+    - 511600
+    - 6812000
+    - 516700
+    - 6817100
+    hankkeet:
+    - Aurora Core Technology, Pellosniemi
+    rekisteri_ids:
+    - d15fe988-256b-48fc-a426-5372baa76927
+    vaiheet:
+    - lupamenettely
+    sijainti_arvio: true
+  narpio_2:
+    role: watch
+    bbox:
+    - 222300
+    - 6962200
+    - 227400
+    - 6967300
+    hankkeet:
+    - BESS Solutions Närpiö, Pirttikylä
+    rekisteri_ids:
+    - 374a60a1-9bdd-448c-bf40-882057a220af
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: true
+  kemi:
+    role: watch
+    bbox:
+    - 388200
+    - 7290800
+    - 391300
+    - 7293900
+    hankkeet:
+    - BiltTek Tervaharju
+    rekisteri_ids:
+    - 2667d064-9581-45f2-88cd-bccee17bcb61
+    vaiheet:
+    - lupamenettely
+    sijainti_arvio: false
+  kokemaki:
+    role: watch
+    bbox:
+    - 247400
+    - 6797100
+    - 251900
+    - 6801600
+    hankkeet:
+    - Bitzero Kokemäki
+    rekisteri_ids:
+    - dba6ac36-41b9-48c7-93df-d2a28ee2e2c0
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: false
+  helsinki:
+    role: watch
+    bbox:
+    - 392200
+    - 6681700
+    - 395300
+    - 6684800
+    hankkeet:
+    - Brunswick Heikinlaakso, Helsinki
+    rekisteri_ids:
+    - 2a4da7fd-797e-4c39-8093-e66d7325cfb7
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: false
+  oulu_2:
+    role: watch
+    bbox:
+    - 424900
+    - 7212100
+    - 430100
+    - 7218500
+    hankkeet:
+    - Campus Oulu, Kaapelitie 4 (Rusko)
+    - Nokia Toppila AI Gigafactory
+    rekisteri_ids:
+    - a17b1e89-f7e9-4494-82b0-40b50147b29f
+    - 7fa381ee-43e8-44e6-bcd2-fc88a80b32fc
+    vaiheet:
+    - lupamenettely
+    - rakenteilla
+    sijainti_arvio: true
+  mikkeli_2:
+    role: watch
+    bbox:
+    - 514500
+    - 6838300
+    - 521900
+    - 6846500
+    hankkeet:
+    - Compute Nordic, Visulahti
+    - FCDC Corp, Visulahti
+    - Orka Technologies, EcoSairila
+    - Regant, Visulahti
+    rekisteri_ids:
+    - 894ec2a9-ed7e-4714-a0cd-077725198018
+    - ee7fe00f-41c3-4974-8a91-94b6b6f67916
+    - a8a1a3bf-9008-4f92-9898-1c88c9a1b074
+    - be1fa2f3-9540-4358-b049-c968e4586a82
+    vaiheet:
+    - esiselvitys
+    - lupamenettely
+    - rakenteilla
+    sijainti_arvio: true
+  lahti:
+    role: watch
+    bbox:
+    - 427600
+    - 6758300
+    - 432500
+    - 6764100
+    hankkeet:
+    - Ecogrid Lahti, Kujala
+    - FCDC Lahti, Ilmarisentie
+    - Lahden datakeskus, Kiveriö (DayOne)
+    rekisteri_ids:
+    - 341e5d39-593c-4c3b-a64d-cd4a136dfc64
+    - ab2e473c-c702-4930-a676-b357085ae8da
+    - f0b6d05e-24f5-443e-9365-f840f7e8d933
+    vaiheet:
+    - lupamenettely
+    - rakenteilla
+    sijainti_arvio: false
+  raisio:
+    role: watch
+    bbox:
+    - 230400
+    - 6716400
+    - 233800
+    - 6719800
+    hankkeet:
+    - Ecogrid Raisio
+    rekisteri_ids:
+    - 0d46296e-596a-477e-a568-ff902b256cf2
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: false
+  saarijarvi:
+    role: watch
+    bbox:
+    - 409200
+    - 6952100
+    - 412300
+    - 6955200
+    hankkeet:
+    - Eddu Energy Saarijärvi
+    rekisteri_ids:
+    - 161f9c98-2d36-4abe-b5f2-52755f42b3ca
+    vaiheet:
+    - rakenteilla
+    sijainti_arvio: false
+  karstula:
+    role: watch
+    bbox:
+    - 385600
+    - 6971300
+    - 390700
+    - 6976400
+    hankkeet:
+    - Energy Land Finland, Karstula Koivuranta
+    rekisteri_ids:
+    - 97d005c8-f803-426c-a061-e25733b86df8
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: true
+  espoo:
+    role: watch
+    bbox:
+    - 368800
+    - 6674800
+    - 378400
+    - 6685300
+    hankkeet:
+    - Espoon datakeskusalue
+    - Hyperco Espoo, Koskelonniitty
+    - Suosaaren datakeskus, Laajalahti
+    rekisteri_ids:
+    - 1eb7d215-b2ab-4b2e-8ec9-50b5bddb5955
+    - 8b9785a5-ab2f-435a-a686-c75ef5f374d9
+    - 772df07e-88a7-409c-8516-a748b4c86276
+    vaiheet:
+    - kaavoitus
+    - rakenteilla
+    sijainti_arvio: true
+  raasepori:
+    role: watch
+    bbox:
+    - 309900
+    - 6660600
+    - 313200
+    - 6663900
+    hankkeet:
+    - FCDC Karjaa, Bäljars
+    rekisteri_ids:
+    - ccb1e0eb-576a-4640-920f-d4ffeefada4f
+    vaiheet:
+    - rakenteilla
+    sijainti_arvio: false
+  rovaniemi:
+    role: watch
+    bbox:
+    - 431400
+    - 7364200
+    - 435500
+    - 7368300
+    hankkeet:
+    - FCDC Rovaniemi, Hietavaara
+    rekisteri_ids:
+    - 683a6ee5-7725-4b32-8095-70dcb50fd00d
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: false
+  vaasa:
+    role: watch
+    bbox:
+    - 233400
+    - 7000300
+    - 238500
+    - 7005800
+    hankkeet:
+    - FCDC Vaasa, Kuriiritie
+    - Microsoft Vaasa–Mustasaari (GigaVaasa)
+    - T1 Energy, Laajametsä
+    rekisteri_ids:
+    - b9f3d27b-5298-42c4-a217-522cfba3750c
+    - 7a10bbea-b7f3-4ada-8734-02bc16486378
+    - 5b511b68-fce3-4f8b-875b-e7cd9981943b
+    vaiheet:
+    - esiselvitys
+    - lupamenettely
+    - rakenteilla
+    sijainti_arvio: true
+  valkeakoski:
+    role: watch
+    bbox:
+    - 336200
+    - 6793400
+    - 343300
+    - 6798500
+    hankkeet:
+    - FCDC Valkeakoski, Mahlianmaa
+    - Fortum Valkeakoski, Pispantalli
+    rekisteri_ids:
+    - a511e596-99c9-48de-8ebb-f8a2c15e473e
+    - 59aa234b-8e92-4fa8-8fc8-535ec24bef2a
+    vaiheet:
+    - lupamenettely
+    - yva_vireilla
+    sijainti_arvio: true
+  forssa:
+    role: watch
+    bbox:
+    - 314100
+    - 6741900
+    - 318900
+    - 6745800
+    hankkeet:
+    - Forssan datakeskus
+    rekisteri_ids:
+    - 780537d4-907d-417b-91fe-ddb0fcef250e
+    vaiheet:
+    - rakenteilla
+    sijainti_arvio: false
+  jyvaskyla:
+    role: watch
+    bbox:
+    - 434600
+    - 6903100
+    - 439700
+    - 6908200
+    hankkeet:
+    - Fortum Jyväskylä, Seppälänkangas
+    rekisteri_ids:
+    - 7599d338-1da9-4816-9f6f-b353549a6264
+    vaiheet:
+    - lupamenettely
+    sijainti_arvio: true
+  orimattila:
+    role: watch
+    bbox:
+    - 427100
+    - 6749000
+    - 432200
+    - 6754100
+    hankkeet:
+    - Fortum Orimattila, Pennala
+    rekisteri_ids:
+    - 8021e1a8-347a-4119-a6cc-288f52365c15
+    vaiheet:
+    - lupamenettely
+    sijainti_arvio: true
+  rauma:
+    role: watch
+    bbox:
+    - 206400
+    - 6789600
+    - 212100
+    - 6795300
+    hankkeet:
+    - Fortum Rauma, Lakari
+    rekisteri_ids:
+    - 0c6053fa-f268-48ac-98c7-b337ea5ad7bd
+    vaiheet:
+    - lupamenettely
+    sijainti_arvio: false
+  sipoo:
+    role: watch
+    bbox:
+    - 406900
+    - 6691200
+    - 412000
+    - 6696300
+    hankkeet:
+    - Fortum Sipoo, Stormosskärret
+    rekisteri_ids:
+    - 32fada54-3fde-4866-82c8-a043c22acee5
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: true
+  sievi:
+    role: watch
+    bbox:
+    - 362200
+    - 7092600
+    - 367300
+    - 7097700
+    hankkeet:
+    - FR Malakakangas DC Oy, Sievi Kukonkylä
+    rekisteri_ids:
+    - 15575f47-dc60-48f5-8b01-f47f18e9ec8c
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: true
+  huittinen:
+    role: watch
+    bbox:
+    - 261600
+    - 6783900
+    - 266700
+    - 6789000
+    hankkeet:
+    - Greensky Huittinen, Korvenkylä
+    rekisteri_ids:
+    - 950b05fd-7562-448c-8973-c83ac2a985ca
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: true
+  lapinlahti:
+    role: watch
+    bbox:
+    - 525100
+    - 7006100
+    - 529000
+    - 7010100
+    hankkeet:
+    - Greensky Lapinlahti, Alapitkä
+    - Helios Lapinlahti-Alapitkä
+    rekisteri_ids:
+    - 8a10b757-a095-4dc3-a74f-d379d8180f0a
+    - 60073159-2736-4d0b-aad8-947fc04d2909
+    vaiheet:
+    - kaavoitus
+    - lupamenettely
+    sijainti_arvio: false
+  toholampi:
+    role: watch
+    bbox:
+    - 355800
+    - 7067500
+    - 360900
+    - 7072600
+    hankkeet:
+    - Greensky Toholampi, Kiertokangas
+    rekisteri_ids:
+    - f82bc855-1cb2-4a5e-aac9-a7c6530eeaf6
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: true
+  eura:
+    role: watch
+    bbox:
+    - 228100
+    - 6796300
+    - 233200
+    - 6801400
+    hankkeet:
+    - Gridnode Eura, Panelia
+    - Transistor DC Eura, Panelia
+    rekisteri_ids:
+    - 599c9794-9ced-4da2-97e9-9325acbf6c66
+    - e0c46e2e-8740-4f79-a508-8a923c40b819
+    vaiheet:
+    - esiselvitys
+    - kaavoitus
+    sijainti_arvio: true
+  haapavesi:
+    role: watch
+    bbox:
+    - 420400
+    - 7109500
+    - 425500
+    - 7114600
+    hankkeet:
+    - Haapavesi Eskolanniemi
+    rekisteri_ids:
+    - 1e6d73a9-2340-4f7e-bacb-30792f44b85d
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: true
+  halsua:
+    role: watch
+    bbox:
+    - 356600
+    - 7037800
+    - 361700
+    - 7042900
+    hankkeet:
+    - Halsuan datakeskusalue, Lestijärventie
+    rekisteri_ids:
+    - 835ee5c4-903d-4a08-b4f7-5d17dc4aca87
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: true
+  iisalmi:
+    role: watch
+    bbox:
+    - 515300
+    - 7043800
+    - 519400
+    - 7047900
+    hankkeet:
+    - Helios Iisalmi-Tervamäki
+    rekisteri_ids:
+    - 1403816c-219b-47bd-811a-b96225324db9
+    vaiheet:
+    - yva_vireilla
+    sijainti_arvio: false
+  petajavesi:
+    role: watch
+    bbox:
+    - 401900
+    - 6901900
+    - 411400
+    - 6910200
+    hankkeet:
+    - Helios Petäjävesi, Karhukorpi
+    - Will & Must Petäjävesi, Palvalahti
+    rekisteri_ids:
+    - 60820bdd-ae24-48d8-88f2-c7d15921a60b
+    - 73353990-5a66-4232-94ba-ae35a59275bc
+    vaiheet:
+    - esiselvitys
+    - kaavoitus
+    sijainti_arvio: true
+  tervola:
+    role: watch
+    bbox:
+    - 416600
+    - 7337400
+    - 421700
+    - 7342500
+    hankkeet:
+    - Helios Tervola-Koivu
+    rekisteri_ids:
+    - 3f02c7bf-7b92-4346-954e-2df075643383
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: true
+  ii:
+    role: watch
+    bbox:
+    - 435400
+    - 7265500
+    - 440500
+    - 7270600
+    hankkeet:
+    - Hervan datakeskus
+    rekisteri_ids:
+    - e5b8ca5e-21ad-483a-b7f6-64ea2cf44e40
+    vaiheet:
+    - yva_vireilla
+    sijainti_arvio: true
+  kouvola_2:
+    role: watch
+    bbox:
+    - 476500
+    - 6743000
+    - 482300
+    - 6748200
+    hankkeet:
+    - Hyperco Kouvola-Koria, Fin Holdco 1
+    - Kouvolan datakeskus, Hiivuri
+    - Kouvolan datakeskus, Hyperco Data Systems Oy
+    rekisteri_ids:
+    - a1e05756-f6ec-4859-88ed-0ccde9065fda
+    - 7b3a83b9-5f2f-499c-b3c5-096ffdfd99ab
+    - 50366424-dc69-49ab-abbf-f5a933cb82db
+    vaiheet:
+    - rakenteilla
+    sijainti_arvio: true
+  kouvola_3:
+    role: watch
+    bbox:
+    - 477500
+    - 6754700
+    - 480600
+    - 6757800
+    hankkeet:
+    - Hyperco Kouvola-Voikkaa
+    rekisteri_ids:
+    - d92e39ef-2054-4ecb-9e5c-24eea5a3e9ed
+    vaiheet:
+    - lupamenettely
+    sijainti_arvio: false
+  lohja:
+    role: watch
+    bbox:
+    - 331300
+    - 6672100
+    - 336400
+    - 6677200
+    hankkeet:
+    - Hyperco Lohja, Virkkala
+    rekisteri_ids:
+    - a7d42450-7ca4-4425-87a4-4f16993d27c7
+    vaiheet:
+    - rakenteilla
+    sijainti_arvio: true
+  loviisa:
+    role: watch
+    bbox:
+    - 460700
+    - 6702800
+    - 463800
+    - 6705900
+    hankkeet:
+    - Hyperco Loviisa
+    rekisteri_ids:
+    - 414f2445-5987-49be-bd81-0f78281a5b94
+    vaiheet:
+    - rakenteilla
+    sijainti_arvio: false
+  pyhajoki:
+    role: watch
+    bbox:
+    - 378500
+    - 7145400
+    - 383600
+    - 7150500
+    hankkeet:
+    - Hyperco Pyhäjoki, Keskikylä
+    rekisteri_ids:
+    - a6f9c60a-c91a-453f-9236-1d012b383ccc
+    vaiheet:
+    - rakenteilla
+    sijainti_arvio: true
+  isojoki:
+    role: watch
+    bbox:
+    - 234600
+    - 6894600
+    - 239700
+    - 6899700
+    hankkeet:
+    - Isojoki Data Center, Pettenkangas
+    rekisteri_ids:
+    - 688e6378-2186-4dd5-87ed-0b101127bbad
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: true
+  tuusula:
+    role: watch
+    bbox:
+    - 385200
+    - 6712700
+    - 387900
+    - 6715400
+    hankkeet:
+    - Jokelan datakeskushanke
+    rekisteri_ids:
+    - 81096dd2-fc75-4145-a931-6cd6fdce7413
+    vaiheet:
+    - yva_vireilla
+    sijainti_arvio: false
+  jarvenpaa:
+    role: watch
+    bbox:
+    - 392500
+    - 6707600
+    - 395600
+    - 6710700
+    hankkeet:
+    - Järvenpään palvelinkeskus
+    rekisteri_ids:
+    - 084e16dd-61a0-4e58-b9a6-bec30552f705
+    vaiheet:
+    - yva_paattynyt
+    sijainti_arvio: false
+  kerava:
+    role: watch
+    bbox:
+    - 394300
+    - 6691400
+    - 398200
+    - 6695300
+    hankkeet:
+    - Keravan datakeskus
+    rekisteri_ids:
+    - ff025414-4d51-4bcb-a975-80e7408be494
+    vaiheet:
+    - lupamenettely
+    sijainti_arvio: false
+  kinnula:
+    role: watch
+    bbox:
+    - 395900
+    - 7025600
+    - 401000
+    - 7030700
+    hankkeet:
+    - Kinnulan datakeskus, Iso-Sääksneva
+    rekisteri_ids:
+    - cae4335e-3d2c-420a-a520-c3a67f71c5bd
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: true
+  kirkkonummi:
+    role: watch
+    bbox:
+    - 363400
+    - 6668600
+    - 367000
+    - 6672100
+    hankkeet:
+    - Kirkkonummen datakeskus
+    rekisteri_ids:
+    - 59a16b0a-5e06-408e-89eb-60af7bbdfdf4
+    vaiheet:
+    - rakenteilla
+    sijainti_arvio: false
+  nurmijarvi:
+    role: watch
+    bbox:
+    - 373400
+    - 6697100
+    - 378500
+    - 6702200
+    hankkeet:
+    - Klaukkalan Sudentullin datakeskus
+    rekisteri_ids:
+    - 7f17cd7f-c1b8-495f-a3e3-3b439e7751b9
+    vaiheet:
+    - yva_vireilla
+    sijainti_arvio: true
+  kruunupyy:
+    role: watch
+    bbox:
+    - 301100
+    - 7070400
+    - 306200
+    - 7075500
+    hankkeet:
+    - Kruunupyyn Forsbyn energiapuisto (datakeskus)
+    rekisteri_ids:
+    - 3f1566dd-fd1f-4a79-ac67-2d10a539b66a
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: true
+  kyyjarvi:
+    role: watch
+    bbox:
+    - 364900
+    - 6986600
+    - 370000
+    - 6991700
+    hankkeet:
+    - Kyyjärvi Datacenter, Kärppäkorpi
+    rekisteri_ids:
+    - 9b6c81b4-e77d-4638-8f70-39300a7f19cd
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: false
+  kajaani:
+    role: watch
+    bbox:
+    - 530800
+    - 7119300
+    - 535900
+    - 7125800
+    hankkeet:
+    - LUMI-AI-datakeskus
+    - XTX Marketsin datakeskus, Kajaani
+    rekisteri_ids:
+    - 21c6f590-2111-4e0d-9f4c-b9e8e7b37ffe
+    - 03b8c2fc-05ad-4ab9-abcf-431095f59bac
+    vaiheet:
+    - rakenteilla
+    sijainti_arvio: true
+  hameenlinna:
+    role: watch
+    bbox:
+    - 362700
+    - 6758100
+    - 366500
+    - 6761900
+    hankkeet:
+    - Magnora Hämeenlinna, MORE
+    rekisteri_ids:
+    - c23d46c9-5b9e-40ca-a78e-9e2fb4deaf01
+    vaiheet:
+    - lupamenettely
+    sijainti_arvio: false
+  hyrynsalmi:
+    role: watch
+    bbox:
+    - 568700
+    - 7170500
+    - 573800
+    - 7175600
+    hankkeet:
+    - Metsä-Juntulan energiapuisto (datakeskus), Hyrynsalmi
+    rekisteri_ids:
+    - b2ec0ee5-f994-40cb-9ed8-c1376490ce7b
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: true
+  keminmaa:
+    role: watch
+    bbox:
+    - 385000
+    - 7309000
+    - 390100
+    - 7314600
+    hankkeet:
+    - Mykänmaan datakeskus
+    - Sarvenmaan datakeskus
+    rekisteri_ids:
+    - c6d6379e-9629-4e8c-ba9d-a9432365dcfd
+    - fd3822f0-1add-4aa0-b20a-793fc9e2a60f
+    vaiheet:
+    - yva_vireilla
+    sijainti_arvio: true
+  mantsala:
+    role: watch
+    bbox:
+    - 404700
+    - 6721500
+    - 407900
+    - 6725000
+    hankkeet:
+    - Nebius Mäntsälä 2, Kapuli
+    - Verne, Kapuli
+    rekisteri_ids:
+    - 6df78b4b-ae27-4a9a-b264-1ea50ad2a390
+    - 3beebad5-15ed-43b3-8093-437949dbb618
+    vaiheet:
+    - lupamenettely
+    - rakenteilla
+    sijainti_arvio: false
+  lappeenranta:
+    role: watch
+    bbox:
+    - 561500
+    - 6766800
+    - 570800
+    - 6772400
+    hankkeet:
+    - Neoen Lappeenranta, Yllikkälä
+    - Pajarilan datakeskus, Nebius
+    rekisteri_ids:
+    - 666cf1d2-cd14-498c-aa37-d953c2c56827
+    - 753a78bf-22fc-4410-88ba-00d96bf76521
+    vaiheet:
+    - kaavoitus
+    - rakenteilla
+    sijainti_arvio: true
+  kouvola_4:
+    role: watch
+    bbox:
+    - 478400
+    - 6749400
+    - 483500
+    - 6754500
+    hankkeet:
+    - Nova Complex Kouvola, Kymin Ruukki
+    rekisteri_ids:
+    - 644f2748-d4d3-4dfc-9303-d8babb846ce6
+    vaiheet:
+    - rakenteilla
+    sijainti_arvio: true
+  loviisa_2:
+    role: watch
+    bbox:
+    - 455100
+    - 6700000
+    - 460200
+    - 6705100
+    hankkeet:
+    - Nova Complex Loviisa
+    rekisteri_ids:
+    - 1e845f3b-a762-49ab-81fc-0198c00c53ce
+    vaiheet:
+    - rakenteilla
+    sijainti_arvio: true
+  harjavalta:
+    role: watch
+    bbox:
+    - 233600
+    - 6805900
+    - 237300
+    - 6809700
+    hankkeet:
+    - Nscale Harjavalta Campus
+    rekisteri_ids:
+    - 8a750f33-3630-4b26-84db-c98743a65bba
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: false
+  kajaani_2:
+    role: watch
+    bbox:
+    - 502700
+    - 7106700
+    - 507800
+    - 7111800
+    hankkeet:
+    - Palvelinkeskus Kajaani-Otanmäki
+    rekisteri_ids:
+    - 66ea72dd-e11b-4987-89a4-a3c273b8d04b
+    vaiheet:
+    - rakenteilla
+    sijainti_arvio: true
+  muhos:
+    role: watch
+    bbox:
+    - 452100
+    - 7188800
+    - 457200
+    - 7193900
+    hankkeet:
+    - Palvelinkeskus Muhos
+    rekisteri_ids:
+    - d2a6f79b-f7ff-44c7-bb1e-773678ec0600
+    vaiheet:
+    - yva_vireilla
+    sijainti_arvio: true
+  parkano:
+    role: watch
+    bbox:
+    - 289100
+    - 6879200
+    - 294200
+    - 6884300
+    hankkeet:
+    - Parkanon Asemanseudun datakeskus
+    rekisteri_ids:
+    - 1243fe99-03ca-4956-9696-262f39967ce1
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: true
+  merijarvi:
+    role: watch
+    bbox:
+    - 374000
+    - 7130100
+    - 379100
+    - 7135200
+    hankkeet:
+    - Pohjan Voima Merijärvi, Seimikangas
+    rekisteri_ids:
+    - e30c8dd4-95a9-4eb9-a864-0ba6360b1dae
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: true
+  mantta_vilppula:
+    role: watch
+    bbox:
+    - 364300
+    - 6883500
+    - 369400
+    - 6888600
+    hankkeet:
+    - Pohjan Voima Mänttä-Vilppula, Mustanlahti
+    rekisteri_ids:
+    - 67df54cf-8e46-416e-bd27-f9bd27d01528
+    vaiheet:
+    - yva_vireilla
+    sijainti_arvio: true
+  parkano_2:
+    role: watch
+    bbox:
+    - 292100
+    - 6899800
+    - 295500
+    - 6903200
+    hankkeet:
+    - Pohjan Voima Parkano, Vakerinmäki
+    rekisteri_ids:
+    - cd73475f-cc0a-47ef-bd9f-e42a34fead90
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: false
+  kangasala:
+    role: watch
+    bbox:
+    - 339100
+    - 6822600
+    - 344200
+    - 6827700
+    hankkeet:
+    - Polarnode Kangasala, Ruutana
+    rekisteri_ids:
+    - 543da204-be31-4d5a-8db2-45522680c05c
+    vaiheet:
+    - lupamenettely
+    sijainti_arvio: true
+  kuopio:
+    role: watch
+    bbox:
+    - 531900
+    - 6971200
+    - 537000
+    - 6976300
+    hankkeet:
+    - Polarnode Kuopio, Mustakorpi
+    rekisteri_ids:
+    - 12f8e611-c71f-4f08-bae0-aec477f2d5f5
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: true
+  nokia:
+    role: watch
+    bbox:
+    - 315100
+    - 6823400
+    - 318200
+    - 6826500
+    hankkeet:
+    - Polarnode Nokia, Juhansuo
+    rekisteri_ids:
+    - 264dbb4a-9f1c-4d5e-8966-fca6d6b20111
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: false
+  seinajoki:
+    role: watch
+    bbox:
+    - 287200
+    - 6959600
+    - 293000
+    - 6964900
+    hankkeet:
+    - Pure DC Seinäjoki (SJK01)
+    - Seinäjoen datakeskus SJY01A
+    rekisteri_ids:
+    - 23d6a7de-c0fc-4b48-88fa-b09f5a031f97
+    - be8cf762-919b-425f-a982-d97a16c7bafa
+    vaiheet:
+    - rakenteilla
+    sijainti_arvio: true
+  salo_2:
+    role: watch
+    bbox:
+    - 284400
+    - 6697600
+    - 287500
+    - 6700700
+    hankkeet:
+    - Regant Hyperterra, Salo Kärkkä
+    rekisteri_ids:
+    - 532bf1f0-c5cf-44b8-8365-1454839d361d
+    vaiheet:
+    - lupamenettely
+    sijainti_arvio: false
+  pieksamaki:
+    role: watch
+    bbox:
+    - 499100
+    - 6905100
+    - 502200
+    - 6908200
+    hankkeet:
+    - Regant Naarajärvi
+    rekisteri_ids:
+    - d04aadf9-cc02-4268-8c8e-bd4ba56414d3
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: false
+  pornainen:
+    role: watch
+    bbox:
+    - 405300
+    - 6703900
+    - 408400
+    - 6707000
+    hankkeet:
+    - Regant Pornainen, Portti
+    rekisteri_ids:
+    - 6f071fa5-380a-4984-9f10-ac07db598890
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: false
+  kitee:
+    role: watch
+    bbox:
+    - 650700
+    - 6887000
+    - 653800
+    - 6890100
+    hankkeet:
+    - Scale42 Kitee, Puhos
+    rekisteri_ids:
+    - 9118093b-663b-47e1-8970-3aef182d27b8
+    vaiheet:
+    - lupamenettely
+    sijainti_arvio: false
+  kristiinankaupunki:
+    role: watch
+    bbox:
+    - 206200
+    - 6915200
+    - 211300
+    - 6920300
+    hankkeet:
+    - Scale42 Kristiinankaupunki, Pohjoislahti
+    rekisteri_ids:
+    - e23beec7-2f37-4ce2-8927-19c0af726780
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: true
+  liperi:
+    role: watch
+    bbox:
+    - 631300
+    - 6946600
+    - 634400
+    - 6949700
+    hankkeet:
+    - Scale42 Liperi
+    rekisteri_ids:
+    - 3c25954a-d472-4f04-a2e2-ac22f1ac3540
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: false
+  pyhajarvi_2:
+    role: watch
+    bbox:
+    - 446700
+    - 7059300
+    - 451800
+    - 7064400
+    hankkeet:
+    - Solano Pyhäjärvi, Uusi-Olkkola
+    rekisteri_ids:
+    - a9d15de9-8c35-46b4-aca8-8bc3c1fc0cf5
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: true
+  kauhajoki:
+    role: watch
+    bbox:
+    - 251000
+    - 6931600
+    - 256100
+    - 6936700
+    hankkeet:
+    - SR-Kiinteistöt Kauhajoki, Aronkylä
+    rekisteri_ids:
+    - e231bc52-af59-4e44-be3c-103f23f54e54
+    vaiheet:
+    - lupamenettely
+    sijainti_arvio: true
+  eura_2:
+    role: watch
+    bbox:
+    - 238600
+    - 6783400
+    - 241700
+    - 6786500
+    hankkeet:
+    - SRV Eura, Kauttua Tapola
+    rekisteri_ids:
+    - e436c10c-092e-4017-bb1d-9c6c7622f3e6
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: false
+  vaala:
+    role: watch
+    bbox:
+    - 470500
+    - 7151100
+    - 475600
+    - 7156200
+    hankkeet:
+    - Transistor DC Vaala, Pelsö
+    rekisteri_ids:
+    - f1b2e0ad-dd81-4cdb-93b8-c2d77365a9b8
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: true
+  joroinen_2:
+    role: watch
+    bbox:
+    - 533800
+    - 6901100
+    - 538900
+    - 6906200
+    hankkeet:
+    - Tuulikolmio Joroinen, Hallamäki
+    rekisteri_ids:
+    - 4069cde3-6b44-4e54-994e-c25f56c429ed
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: true
+  pieksamaki_2:
+    role: watch
+    bbox:
+    - 505900
+    - 6905200
+    - 511000
+    - 6910300
+    hankkeet:
+    - Tuulikolmio Pieksämäki
+    rekisteri_ids:
+    - a08dfb4f-9b39-4f58-859e-051b3fc09f69
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: true
+  vaala_2:
+    role: watch
+    bbox:
+    - 487600
+    - 7159200
+    - 490700
+    - 7162300
+    hankkeet:
+    - UB Vaala, Jylhämä (Paatinkangas DC)
+    rekisteri_ids:
+    - f1c0232e-80c3-4f36-bf64-877e5b90bb4e
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: false
+  kangasala_2:
+    role: watch
+    bbox:
+    - 338600
+    - 6819300
+    - 341900
+    - 6822600
+    hankkeet:
+    - UM Kiinteistöt DataPark, Kangasala
+    rekisteri_ids:
+    - 88968368-2672-4d56-88b7-bb697c827f9e
+    vaiheet:
+    - lupamenettely
+    sijainti_arvio: false
+  kontiolahti:
+    role: watch
+    bbox:
+    - 638400
+    - 6951900
+    - 643500
+    - 6957000
+    hankkeet:
+    - UPM Kontiolahti, Jaamankangas–Kyyrönsuo
+    rekisteri_ids:
+    - 5949f503-9279-4fc2-9b8d-d33872767027
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: true
+  vaala_3:
+    role: watch
+    bbox:
+    - 481100
+    - 7157500
+    - 487100
+    - 7163500
+    hankkeet:
+    - Vaalan datakeskus
+    rekisteri_ids:
+    - 9aeb0733-4f93-4e8e-a70c-605ff8971ccb
+    vaiheet:
+    - yva_vireilla
+    sijainti_arvio: false
+  eurajoki:
+    role: watch
+    bbox:
+    - 214100
+    - 6796900
+    - 219200
+    - 6802000
+    hankkeet:
+    - Valorem Eurajoki
+    rekisteri_ids:
+    - 855d20ba-0a4a-4f33-81d8-feb3f8dac3f4
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: true
+  savonlinna:
+    role: watch
+    bbox:
+    - 603100
+    - 6856300
+    - 606200
+    - 6859400
+    hankkeet:
+    - Valorem Savonlinna, Nätkki
+    rekisteri_ids:
+    - ae62b776-da95-4c64-8c78-dae00c90186e
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: false
+  akaa:
+    role: watch
+    bbox:
+    - 327000
+    - 6786400
+    - 332100
+    - 6791500
+    hankkeet:
+    - Verda Akaa
+    rekisteri_ids:
+    - db90846f-15dc-4ddf-97a4-81da4f312556
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: true
+  pyhajoki_2:
+    role: watch
+    bbox:
+    - 384600
+    - 7148500
+    - 390300
+    - 7154200
+    hankkeet:
+    - Verda Pyhäjoki, Hanhela
+    rekisteri_ids:
+    - 709136c2-a6ad-48f4-8bcc-ecdba83cc48a
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: false
+  vihti:
+    role: watch
+    bbox:
+    - 348500
+    - 6686400
+    - 353600
+    - 6691500
+    hankkeet:
+    - Vihdin datakeskus
+    rekisteri_ids:
+    - eb8a2276-96f7-4bbe-91c1-c66b45a7b6f5
+    vaiheet:
+    - rakenteilla
+    sijainti_arvio: true
+  keminmaa_2:
+    role: watch
+    bbox:
+    - 383900
+    - 7300500
+    - 387000
+    - 7303600
+    hankkeet:
+    - Winda Rajakangas
+    rekisteri_ids:
+    - 84e19121-929b-43df-8888-b96bec28af24
+    vaiheet:
+    - esiselvitys
+    sijainti_arvio: false
+  janakkala:
+    role: watch
+    bbox:
+    - 366700
+    - 6754800
+    - 369800
+    - 6757900
+    hankkeet:
+    - Winda Rastikangas
+    rekisteri_ids:
+    - 9070bf59-0899-4437-9203-b3897fefa4d4
+    vaiheet:
+    - lupamenettely
+    sijainti_arvio: false
+  kontiolahti_2:
+    role: watch
+    bbox:
+    - 642400
+    - 6948600
+    - 645500
+    - 6951700
+    hankkeet:
+    - YIT Kontiolahti, Lehmo
+    rekisteri_ids:
+    - 807b7292-9635-483e-a8e5-bc11840d38b6
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: false
+  kuopio_2:
+    role: watch
+    bbox:
+    - 547900
+    - 6953700
+    - 553000
+    - 6958800
+    hankkeet:
+    - YIT Kuopio, Hepomäki
+    rekisteri_ids:
+    - 5fb757ea-e3b0-45ea-ab73-d6c92567b693
+    vaiheet:
+    - kaavoitus
+    sijainti_arvio: true
