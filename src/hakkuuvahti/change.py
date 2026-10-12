@@ -1,10 +1,12 @@
 """Muutostunnistus (PLAN §3): jokainen uusi havainto saman vuodenajan pohjatasoon.
 
-S2:  kasvu- ja siirtymäkausi: NDVI- ja NBR-pudotus, BSI-nousu
-     lumikausi: kirkkauden ja NDSI:n nousu (avohakkuu on lumella vaalea, metsä tumma)
+S2:  lumeton pikseli: NDVI- ja NBR-pudotus, BSI-nousu saman vuodenajan lumettomiin havaintoihin
+     lumipikseli: kirkkauden ja NDSI:n nousu lumipohjatasoon (avohakkuu on lumella vaalea)
+     Lumitila ratkaistaan pikseleittäin SCL:stä, ei kuukaudesta: sulamisaika vaihtelee vuosittain.
 S1:  VH-takaisinsironnan lasku, pohjataso ratakohtaisesti, liukuva mediaani 3 ylilennosta
 Vahvistus: pikseli on muuttunut, kun liputus toistuu >= confirm_n erillisessä havainnossa
-(S2 tai S1) confirm_window_days päivän sisällä.
+(S2 tai S1) confirm_window_days päivän sisällä JA liputettujen osuus ehdokkaan jälkeisistä
+kelvollisista havainnoista on >= confirm_ratio (pysyvyys erottaa raivauksen kohinasta).
 
 Tulos: out/<alue>/muutos.tif (QGIS) ja aikasarjakuva validointia varten."""
 from __future__ import annotations
@@ -48,6 +50,7 @@ def load_s2(cache: Path) -> tuple[pd.DatetimeIndex, dict[str, np.ndarray], dict]
                 grid = {"x": ds.x.values, "y": ds.y.values}
             for k, v in _indices(ds).items():
                 parts.setdefault(k, []).append(v.astype(np.float16))
+            parts.setdefault("snow", []).append(ds.snow.values.astype(bool))
             times.append(pd.DatetimeIndex(ds.time.values))
     idx = {k: np.concatenate(v) for k, v in parts.items()}
     t = times[0].append(times[1:]) if len(times) > 1 else times[0]
@@ -85,35 +88,47 @@ def _normalize(score: np.ndarray, mask: np.ndarray) -> np.ndarray:
     return score
 
 
+VEG = ("ndvi", "nbr", "bsi")
+SNOW = ("bright", "ndsi")
+
+
 def s2_score(times: pd.DatetimeIndex, idx: dict[str, np.ndarray], forest: np.ndarray) -> np.ndarray:
     prm = config.params()
-    c, by = prm["change"], prm["time"]["baseline_years"]
+    c, t = prm["change"], prm["time"]
+    zkw = dict(min_obs=c["min_baseline_obs"], baseline_years=t["baseline_years"],
+               min_years=t.get("baseline_min_years", 1))
     season = season_of(times)
+    one = np.array(["snow"] * len(times))
     T, H, W = idx["ndvi"].shape
     out = np.full((T, H, W), np.nan, dtype=np.float16)
-    snow = season == "snow"
     for r0 in range(0, H, BLOCK):
         sl = np.s_[:, r0:r0 + BLOCK]
-        z = {k: zscores(v[sl].astype(np.float32), times, season, c["min_std"][k], c["min_baseline_obs"], by)
-             for k, v in idx.items()}
+        snow = idx["snow"][sl]
+        z = {}
+        for k in VEG:  # lumettomat havainnot, pohjataso vuodenajoittain
+            v = np.where(snow, np.nan, idx[k][sl].astype(np.float32))
+            z[k] = zscores(v, times, season, c["min_std"][k], **zkw)
+        for k in SNOW:  # lumihavainnot, yksi lumipohjataso
+            v = np.where(snow, idx[k][sl].astype(np.float32), np.nan)
+            z[k] = zscores(v, times, one, c["min_std"][k], **zkw)
         with warnings.catch_warnings():
             warnings.simplefilter("ignore", RuntimeWarning)
             veg = np.nanmean(np.stack([-z["ndvi"], -z["nbr"], z["bsi"]]), axis=0)
             snw = np.nanmean(np.stack([z["bright"], z["ndsi"]]), axis=0)
-        out[sl] = np.where(snow[:, None, None], snw, veg)
+        out[sl] = np.where(snow, snw, veg)
     return _normalize(out, forest)
 
 
 def s1_score(times: pd.DatetimeIndex, vh: np.ndarray, orbit: np.ndarray, forest: np.ndarray) -> np.ndarray:
     prm = config.params()
-    c, by, n = prm["change"], prm["time"]["baseline_years"], prm["s1"]["smooth_n"]
+    c, t, n = prm["change"], prm["time"], prm["s1"]["smooth_n"]
     group = np.array([f"{s}_{o}" for s, o in zip(season_of(times), orbit)])
     T, H, W = vh.shape
     out = np.full((T, H, W), np.nan, dtype=np.float16)
     for r0 in range(0, H, BLOCK):
         sl = np.s_[:, r0:r0 + BLOCK]
         out[sl] = -zscores(vh[sl].astype(np.float32), times, group, c["min_std"]["vh_db"],
-                           c["min_baseline_obs"], by)
+                           c["min_baseline_obs"], t["baseline_years"], t.get("baseline_min_years", 1))
     out = _normalize(out, forest)
     # Liukuva mediaani taaksepäin (kausaalinen: hälytys voidaan antaa heti viimeisestä kuvasta)
     sm = np.full_like(out, np.nan)
@@ -126,22 +141,51 @@ def s1_score(times: pd.DatetimeIndex, vh: np.ndarray, orbit: np.ndarray, forest:
 
 # ---------------------------------------------------------------- vahvistus
 
-def confirm(events: list[tuple[np.datetime64, np.ndarray]], window_days: int, shape: tuple) -> dict:
-    """events: aikajärjestyksessä (aika, liputus). Pikseli vahvistuu, kun kaksi erillistä
-    liputusta osuu ikkunan sisään. Palauttaa ensimmäisen liputuksen ja vahvistuksen päivät."""
+def confirm(events: list[tuple], window_days: int, shape: tuple, n_min: int = 3, ratio: float = 0.6) -> dict:
+    """events: aikajärjestyksessä (aika, liputus, kelvollinen[, riippumaton]). `riippumaton` = havainto,
+    joka yksin kelpaa todisteeksi (lumeton S2 tai S1). Lumikuvan liputus voi avata ehdokkaan ja
+    kerryttää sitä, mutta vahvistukseen tarvitaan ainakin yksi riippumaton liputus: lumitilanteen
+    vaihtelu vuosien välillä tuottaa muuten laajoja vääriä hälytyksiä.
+    Ensimmäinen liputus avaa ehdokkaan.
+    Ehdokas vahvistuu, kun liputuksia on >= n_min (eri päivinä) ja niiden osuus ehdokkaan jälkeisistä
+    kelvollisista havainnoista on >= ratio. Ehdokas hylätään, jos osuus putoaa alle rajan
+    (vähintään n_min havainnon jälkeen) tai ikkuna umpeutuu. Hylätyn tilalle voi avautua uusi."""
     nat = np.int32(-1)
     cand = np.full(shape, nat, np.int32)
+    last = np.full(shape, nat, np.int32)  # viimeisin liputuspäivä, ettei sama päivä laske kahdesti
+    nf = np.zeros(shape, np.int16)
+    nv = np.zeros(shape, np.int16)
     first = np.full(shape, nat, np.int32)
     conf = np.full(shape, nat, np.int32)
     nflag = np.zeros(shape, np.int16)
-    for t, f in events:
+    indep = np.zeros(shape, bool)
+    for t, f, v, *rest in events:
+        strong = rest[0] if rest else True
         d = np.int32((np.datetime64(t, "D") - EPOCH).astype(int))
-        f = f & (conf == nat)
+        open_ = conf == nat
+        f = f & v & open_
         nflag += f
-        ok = f & (cand != nat) & (d - cand <= window_days) & (d > cand)
+        has = cand != nat
+        # vanhentuneet ehdokkaat pois
+        exp = has & (d - cand > window_days)
+        cand[exp], nf[exp], nv[exp], indep[exp] = nat, 0, 0, False
+        has = cand != nat
+        # päivitä olemassa olevat ehdokkaat (sama päivä lasketaan kerran)
+        newday = has & v & open_ & (last != d)
+        nv[newday] += 1
+        add = newday & f
+        nf[add] += 1
+        last[add] = d
+        indep |= add & strong
+        ok = has & open_ & indep & (nf >= n_min) & (nf >= ratio * nv)
         first[ok], conf[ok] = cand[ok], d
-        restart = f & ~ok & ((cand == nat) | (d - cand > window_days))
-        cand[restart] = d
+        cand[ok] = nat
+        drop = has & open_ & ~ok & (nv >= n_min) & (nf < ratio * nv)
+        cand[drop], nf[drop], nv[drop], indep[drop] = nat, 0, 0, False
+        # uudet ehdokkaat
+        start = f & (cand == nat) & open_ & ~ok
+        cand[start], nf[start], nv[start], last[start] = d, 1, 1, d
+        indep[start] = (start & strong)[start]
     return {"first": first, "confirm": conf, "nflag": nflag}
 
 
@@ -180,7 +224,7 @@ def write_geotiff(path: Path, bands: dict[str, np.ndarray], grid: dict, crs: str
             dst.set_band_description(i, name)
 
 
-def run(area_name: str) -> dict:
+def run(area_name: str, use_s1: bool = True) -> dict:
     area = config.area(area_name)
     prm = config.params()["change"]
     s2_thr, s1_thr = prm["z_threshold"], prm.get("s1_z_threshold", prm["z_threshold"])
@@ -190,19 +234,20 @@ def run(area_name: str) -> dict:
     forest = forest_mask(area, grid)
     log.info("S2: %d havaintoa, metsää %.0f %%", len(t2), 100 * forest.mean())
     sc2 = s2_score(t2, idx, forest)
+    snow = idx["snow"]
     del idx
 
-    events = [(t, (sc2[i] > s2_thr) & forest) for i, t in enumerate(t2.values)]
+    events = [(t, sc2[i] > s2_thr, np.isfinite(sc2[i]) & forest, ~snow[i]) for i, t in enumerate(t2.values)]
     sc1, t1 = None, pd.DatetimeIndex([])
-    if any((area.cache_dir / "s1").glob("*.nc")):
+    if use_s1 and any((area.cache_dir / "s1").glob("*.nc")):
         log.info("ladataan S1")
         t1, vh, orbit = load_s1(area.cache_dir / "s1", forest.shape)
         sc1 = s1_score(t1, vh, orbit, forest)
         del vh
-        events += [(t, (sc1[i] > s1_thr) & forest) for i, t in enumerate(t1.values)]
+        events += [(t, sc1[i] > s1_thr, np.isfinite(sc1[i]) & forest) for i, t in enumerate(t1.values)]
     events.sort(key=lambda e: e[0])
     log.info("vahvistetaan %d havainnosta", len(events))
-    res = confirm(events, prm["confirm_window_days"], forest.shape)
+    res = confirm(events, prm["confirm_window_days"], forest.shape, prm["confirm_n"], prm.get("confirm_ratio", 0.6))
 
     def as_date(a):
         return np.where(a >= 0, a, np.nan).astype(np.float32)

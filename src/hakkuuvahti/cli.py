@@ -21,6 +21,16 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("area")
     c = sub.add_parser("change", help="pohjataso + muutostunnistus")
     c.add_argument("area")
+    c.add_argument("--no-s1", action="store_true", help="vain S2 (esim. kun S1-haku on kesken)")
+    al = sub.add_parser("alerts", help="hälytystasot 1 (paperisignaali) ja 4 (YVA-kynnys)")
+    al.add_argument("area")
+    al.add_argument("--asof", help="takautuvasti: mitä olisi tiedetty tänä päivänä (ei tallenna tilaa)")
+    al.add_argument("--backtest", nargs=2, metavar=("ALKU", "LOPPU"),
+                    help="milloin kukin hälytys olisi syntynyt viikoittaisella ajolla")
+    st = sub.add_parser("status", help="aseta hälytyksen tila")
+    st.add_argument("id")
+    st.add_argument("tila", choices=["uusi", "tarkistettu", "ilmoitettu", "vaara_halytys"])
+    st.add_argument("--huomio")
     args = p.parse_args(argv)
 
     logging.basicConfig(level=logging.WARNING, format="%(asctime)s %(name)s %(message)s", datefmt="%H:%M:%S")
@@ -51,10 +61,24 @@ def main(argv: list[str] | None = None) -> int:
 
         fetch_ref.run(args.area)
         return 0
+    if args.cmd == "alerts":
+        from . import alerts
+
+        if args.backtest:
+            df = alerts.backtest(args.area, *args.backtest)
+            print(df.to_string(index=False) if len(df) else "ei hälytyksiä")
+        else:
+            alerts.run(args.area, args.asof)
+        return 0
+    if args.cmd == "status":
+        from . import state
+
+        state.set_status(args.id, args.tila, args.huomio)
+        return 0
     if args.cmd == "change":
         from . import change
 
-        change.run(args.area)
+        change.run(args.area, use_s1=not args.no_s1)
         return 0
     return 1
 

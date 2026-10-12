@@ -68,12 +68,14 @@ def run(area_name: str, margin_m: float = 2000) -> None:
     bbox = (b[0] - margin_m, b[1] - margin_m, b[2] + margin_m, b[3] + margin_m)
     out = area.cache_dir / "ref.gpkg"
     start, _ = config.time_range()
+    # Ilmoitus on voimassa 3 vuotta: tarkastelujakson alussa voimassa olevat ilmoitukset mukaan
+    decl_from = str(int(start[:4]) - 3) + start[4:]
 
     jobs = {}
     mk = src["metsakeskus"]
     s = mk["forestusedeclaration"]
     jobs["metsankayttoilmoitukset"] = lambda: wfs_get(s["url"], s["layer"], s["geometry"], bbox, area.crs,
-                                                      f"DECLARATIONARRIVALDATE >= '{start}'")
+                                                      f"DECLARATIONARRIVALDATE >= '{decl_from}'")
     s2 = mk["forestmask"]
     jobs["metsamaski"] = lambda: wfs_get(s2["url"], s2["layer"], s2["geometry"], bbox, area.crs)
 

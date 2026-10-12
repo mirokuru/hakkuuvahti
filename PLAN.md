@@ -284,3 +284,49 @@ Ensihaku kestää noin 45 min ja kuukausipäivitys pari minuuttia.
 4. Metsäpitoisuuden esiseula alueille (metsämaski WFS:stä on halpa), jotta kaupunkialueita
    (Espoo, Helsinki) ei ladata turhaan.
 5. Klusterointi, pisteytys ja hälytyksen tietomalli, sen jälkeen `report.py`.
+
+---
+
+## 11. Varhainen hälytys: hälytystasot (2026-10-12)
+
+**Lähtökohta:** suurhankkeissa toimenpiteitä voidaan aloittaa ennen YVA:n valmistumista. Varhaisin
+signaali ei näy satelliittikuvassa vaan paperilla. Muhoksella:
+
+| Mitä | Milloin |
+|---|---|
+| Kaksi metsänkäyttöilmoitusta hankealueelle, yhteensä 342 ha (> YVA-kynnys 200 ha) | 27.1.2026 |
+| Ilmoitukset avoimessa rajapinnassa (UPDATETIME) | ~6.2.2026 |
+| Raivaus näkyy S2:ssa ensimmäisen kerran | ~11.4.2026 |
+| A-hälytys S2:lla (≥ 50 ha vahvistettu) | 29.5.2026 |
+
+Metsänkäyttöilmoitus on tehtävä vähintään 10 päivää ennen hakkuuta. Avoin data päivittyy kaksi
+kertaa päivässä (Metsäkeskuksen tietotuotekuvaus 27.11.2023). Koodit (Metsäkeskuksen koodisto
+18.11.2020): `CUTTINGPURPOSE=5` = maankäyttömuodon muutos, `CUTTINGREALIZATIONPRACTICE=9` =
+erityishakkuu, joka johtaa maankäyttömuodon muutokseen. Ilmoitus on hakkuuaikomus: se voi jäädä toteutumatta.
+
+Tämä tarkentaa arviota #2. Ilmoitus ei edelleenkään ole **suodatin**: sen puuttuminen ei laske
+prioriteettia. Sen olemassaolo hankealueella on kuitenkin oma, varhaisin **hälytyksensä**.
+
+### Tasot
+| Taso | Nimi | Ehto |
+|---|---|---|
+| **1** | Paperisignaali | Hankealueelle uusi metsänkäyttöilmoitus: maankäyttömuodon muutos (5 tai 9) tai ≥ 20 ha. Myöhemmin myös Ryhdin uudet luvat. |
+| **2** | Ensimmäiset merkit | Hankealueella vahvistettua muutosta ≥ 2–5 ha. Kynnykset matalammat, koska alue on tunnettu hanke. |
+| **3** | Laaja raivaus (A) | ≥ 50 ha tai > 20 ha/kk |
+| **4** | YVA-kynnys lähestyy | Hankealueella kumulatiivisesti (24 kk) ≥ 150 ha ilmoitettua tai havaittua; ylittää, jos ≥ 200 ha |
+| **B** | Maankäytön muutos vahvistettu | Paljas maa tai rakentaminen jatkuu seuraavalle kasvukaudelle |
+
+- **Korotus:** hankkeen YVA on rekisterin mukaan kesken (`esiselvitys`, `kaavoitus`, `yva_vireilla`).
+- **Lähde erotellaan:** taso 4 kertoo, onko pinta-ala *ilmoitettua* (aikomus) vai *havaittua* (toteutunut).
+  Ilmoitetuista pinta-aloista lasketaan geometrioiden yhdiste, jotta päällekkäisyydet eivät kerry kahdesti.
+- **Ensimmäinen havaintopäivä:** työkalu kirjaa itse, milloin se näki kohteen ensimmäisen kerran
+  (SQLite). Näin julkaisuviive ja hälytysviive saadaan mitattua.
+- **Sanamuoto:** tasot 1–2 ovat vihjeitä tutkia asiaa, eivät väitteitä. Jokaisessa on neutraali kuvaus ja ehdotettu jatkotoimi.
+- **Takautuva testi:** `--asof PVM` laskee hälytykset sen mukaan, mitä olisi ollut tiedossa kyseisenä päivänä.
+
+### Satelliittihälytyksen aikaistaminen
+1. Tunnetuilla hankealueilla matalammat kynnykset. Muhoksella z 2,5 aikaisti A-tasoa 29.5. → 3.5.
+   Hankealueita on noin sata, joten väärät hälytykset pysyvät hallittavina. Muualla tiukat kynnykset.
+2. S1 pilvisille jaksoille.
+3. Hankealueet ajetaan muutaman päivän välein, ja kerralla haetaan vain uusin kuukausi.
+4. Myöhemmin: S1-koherenssi (SLC) varhaisimmille pienille merkeille, kuten teille ja puupinoille.

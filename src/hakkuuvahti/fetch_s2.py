@@ -86,6 +86,6 @@ def run(area_name: str) -> None:
     configure_rio()
     area = config.area(area_name)
     start, end = config.time_range()
-    skip = set(config.params()["seasons"]["skip_s2"])
+    skip = set(config.params()["seasons"]["dark"])
     paths = cached_monthly(area.cache_dir / "s2", start, end, lambda m: fetch_month(area, m), skip_months=skip)
     log.info("S2 valmis: %d kuukautta", len(paths))

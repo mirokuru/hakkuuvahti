@@ -4,6 +4,7 @@ time:
   start: 2023-01-01
   end: null            # null = tänään
   baseline_years: 3    # pohjataso: havainnot ennen analysoitavaa vuotta, enintään näin monta vuotta
+  baseline_min_years: 2  # vähintään näin monta eri vuotta pohjatasossa, muuten ei pisteytetä
 
 grid:
   resolution: 10       # m
@@ -24,11 +25,12 @@ s1:
                              # Alueen voi ohittaa areas.yaml:ssa avaimella s1_resolution.
 
 seasons:
-  # Kuukausi -> vuodenaika. Kaamos (marras-tammi) jätetään S2:ssa pois.
-  growing: [6, 7, 8]
-  transition: [5, 9, 10]
-  snow: [2, 3, 4]
-  skip_s2: [11, 12, 1]
+  # Kuukausi -> vuodenaika lumettomien havaintojen pohjatasolle. Lumipikselit verrataan
+  # erikseen lumipohjatasoon kuukaudesta riippumatta (lumitila ratkaisee, ei kalenteri).
+  spring: [2, 3, 4, 5]
+  summer: [6, 7, 8]
+  autumn: [9, 10]
+  dark: [11, 12, 1]     # kaamos: S2 jätetään pois, S1 käyttää omana vuodenaikanaan
 
 change:
   z_threshold: 3.0           # |z| pohjatasosta
@@ -40,7 +42,8 @@ change:
     ndsi: 0.05
     bright: 0.02
     vh_db: 0.75
-  confirm_n: 2               # muutos vahvistetaan >= n erillisessä havainnossa (tai S2+S1)
+  confirm_n: 3               # muutos vahvistetaan >= n erillisessä havainnossa (S2 tai S1)
+  confirm_ratio: 0.6         # ja vähintään tämä osuus ehdokkaan jälkeisistä kelvollisista havainnoista liputettu
   confirm_window_days: 90
   s1_z_threshold: 2.5        # S1 on jo tasoitettu 3 ylilennon mediaanilla
 
@@ -60,3 +63,20 @@ storage:
   # Huom. WSL:n virtuaalilevy ei pienene itsestään, vaikka tiedostoja poistetaan.
   max_cache_gb: 60
   min_free_gb: 100
+
+alerts:
+  # Taso 1: paperisignaali hankealueella
+  l1_cutting_purposes: [5]        # 5 = maankäyttömuodon muutos (Metsäkeskuksen koodisto 2020)
+  l1_realization_practices: [9]   # 9 = erityishakkuu, joka johtaa maankäyttömuodon muutokseen
+  l1_luc_min_ha: 5                # maankäyttömuodon muutos vähintään (pienet = tontit, tiet)
+  l1_min_ha: 50                   # muu ilmoitus (esim. uudistushakkuu) vain, jos vähintään näin suuri
+  l1_from: 2025-01-01             # vanhemmista ilmoituksista ei hälytetä
+  # Taso 4: YVA-kynnys (YVA-laki 252/2017 liite 1 kohta 2 f: > 200 ha)
+  l4_approach_ha: 150
+  l4_threshold_ha: 200
+  window_months: 24
+  observed_buffer_m: 400          # havaittu muutos lasketaan ilmoitusalueilta + puskuri (kunnes cluster.py on valmis)
+  # Hankkeen vaiheet (datakeskusrekisteri), joissa YVA tai kaava on kesken -> korotus
+  yva_open_phases: [esiselvitys, kaavoitus, yva_vireilla]
+  # Takautuva testi: ilmoituksen oletettu julkaisuviive saapumisesta (Muhos: ~10 pv)
+  publish_lag_days: 10

@@ -4,6 +4,7 @@ from __future__ import annotations
 import logging
 import os
 import shutil
+import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
@@ -56,6 +57,21 @@ def months(start: str, end: str) -> Iterator[pd.Period]:
     yield from pd.period_range(pd.Period(start, "M"), pd.Period(end, "M"), freq="M")
 
 
+def _retry(fn, label: str, attempts: int = 4, wait_s: float = 30):
+    """Uudelleenyritys ohimeneville virheille (HTTP 403/5xx, vanhentunut allekirjoitus, aikakatkaisu).
+    Jokainen yritys hakee STAC-kohteet ja allekirjoitukset alusta."""
+    for i in range(attempts):
+        try:
+            return fn()
+        except StorageFull:
+            raise
+        except Exception as e:  # noqa: BLE001
+            if i == attempts - 1:
+                raise
+            log.warning("%s: %s: %s, uusi yritys %d s päästä", label, type(e).__name__, str(e)[:120], wait_s * 2**i)
+            time.sleep(wait_s * 2**i)
+
+
 def cached_monthly(
     cache_dir: Path,
     start: str,
@@ -81,7 +97,7 @@ def cached_monthly(
             continue
         check_storage(cache_dir.parents[1])
         log.info("haetaan %s %s", cache_dir.name, m)
-        ds = fetch_month(m)
+        ds = _retry(lambda: fetch_month(m), f"{cache_dir.name} {m}")
         if ds is None or ds.sizes.get("time", 0) == 0:
             empty.touch()
             nc.unlink(missing_ok=True)

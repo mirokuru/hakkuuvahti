@@ -151,7 +151,7 @@ def storage_estimate_gb(km2: float) -> float:
     p = config.params()
     start, end = config.time_range()
     months = len(pd.period_range(start, end, freq="M"))
-    s2_months = months * (12 - len(p["seasons"]["skip_s2"])) / 12
+    s2_months = months * (12 - len(p["seasons"]["dark"])) / 12
     s1_factor = (10 / p["s1"].get("resolution", 10)) ** 2
     return km2 / 1000 * (0.40 * s2_months + 0.29 * s1_factor * months)
 

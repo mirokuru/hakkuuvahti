@@ -9,23 +9,49 @@ def _d(s):
     return np.datetime64(s)
 
 
-def test_confirm_needs_two_observations_within_window():
-    shape = (1, 3)
+def _day(s):
+    return int((np.datetime64(s, "D") - EPOCH).astype(int))
+
+
+def _ev(t, flags, valid=None):
+    f = np.array([flags])
+    return (_d(t), f, np.ones_like(f) if valid is None else np.array([valid]))
+
+
+def test_confirm_needs_persistent_flags():
     events = [
-        (_d("2026-03-01"), np.array([[True, True, False]])),
-        (_d("2026-03-10"), np.array([[True, False, False]])),   # pikseli 0 vahvistuu
-        (_d("2026-08-01"), np.array([[False, True, True]])),    # pikseli 1: ikkuna umpeutui -> uusi ehdokas
+        _ev("2026-04-01", [True, True]),
+        _ev("2026-04-05", [True, False]),
+        _ev("2026-04-09", [True, True]),    # pikseli 0: 3/3 liputettu -> vahvistuu
+        _ev("2026-04-13", [False, False]),
+        _ev("2026-04-17", [False, True]),   # pikseli 1: 3/5 = 0.6, mutta välissä hylätty
     ]
-    r = confirm(events, 90, shape)
-    day = lambda s: int((np.datetime64(s, "D") - EPOCH).astype(int))
-    assert r["first"][0, 0] == day("2026-03-01")
-    assert r["confirm"][0, 0] == day("2026-03-10")
-    assert r["confirm"][0, 1] == -1 and r["confirm"][0, 2] == -1
+    r = confirm(events, 90, (1, 2), n_min=3, ratio=0.6)
+    assert r["first"][0, 0] == _day("2026-04-01")
+    assert r["confirm"][0, 0] == _day("2026-04-09")
+    assert r["confirm"][0, 1] == -1
+
+
+def test_confirm_ignores_invalid_observations():
+    # pilvinen (kelvoton) havainto ei laimenna osuutta
+    events = [
+        _ev("2026-05-01", [True]),
+        _ev("2026-05-03", [False], [False]),
+        _ev("2026-05-05", [True]),
+        _ev("2026-05-08", [True]),
+    ]
+    r = confirm(events, 90, (1, 1), n_min=3, ratio=0.6)
+    assert r["confirm"][0, 0] == _day("2026-05-08")
 
 
 def test_confirm_same_day_does_not_self_confirm():
-    t = _d("2026-03-01")
-    r = confirm([(t, np.array([[True]])), (t, np.array([[True]]))], 90, (1, 1))
+    r = confirm([_ev("2026-03-01", [True])] * 3, 90, (1, 1), n_min=3)
+    assert r["confirm"][0, 0] == -1
+
+
+def test_confirm_window_expires():
+    events = [_ev("2026-01-01", [True]), _ev("2026-01-05", [True]), _ev("2026-06-01", [True])]
+    r = confirm(events, 90, (1, 1), n_min=3)
     assert r["confirm"][0, 0] == -1
 
 
@@ -39,5 +65,15 @@ def test_zscores_uses_only_previous_years():
     vals = np.array([0.8, 0.82, 0.78, 0.3], dtype=np.float32)[:, None]
     group = np.array(["growing"] * 4)
     z = zscores(vals, times, group, min_std=0.03, min_obs=3, baseline_years=3)
+    z2 = zscores(vals, times, group, min_std=0.03, min_obs=3, baseline_years=3, min_years=2)
+    assert np.isnan(z2).all()             # vain yksi pohjavuosi -> ei pisteytetä
     assert np.isnan(z[:3]).all()          # 2024: ei pohjatasoa
     assert z[3, 0] < -10                   # 2025: selvä pudotus
+
+
+def test_snow_only_flags_do_not_confirm():
+    f, v = np.array([[True]]), np.array([[True]])
+    snow = [(_d(t), f, v, np.array([[False]])) for t in ("2026-02-01", "2026-02-05", "2026-02-09", "2026-02-13")]
+    assert confirm(snow, 90, (1, 1), n_min=3)["confirm"][0, 0] == -1
+    melt = snow + [(_d("2026-04-15"), f, v, np.array([[True]]))]
+    assert confirm(melt, 90, (1, 1), n_min=3)["confirm"][0, 0] == _day("2026-04-15")
