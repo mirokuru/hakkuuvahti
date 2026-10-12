@@ -77,3 +77,29 @@ def test_snow_only_flags_do_not_confirm():
     assert confirm(snow, 90, (1, 1), n_min=3)["confirm"][0, 0] == -1
     melt = snow + [(_d("2026-04-15"), f, v, np.array([[True]]))]
     assert confirm(melt, 90, (1, 1), n_min=3)["confirm"][0, 0] == _day("2026-04-15")
+
+
+def test_dense_insensitive_s1_does_not_dilute_s2():
+    # S2 liputtaa joka kerta, S1 ei koskaan mutta havaintoja on paljon -> S2 yksin vahvistaa
+    t, n = np.array([[True]]), np.array([[False]])
+    ev = []
+    for day in range(1, 13):
+        ev.append((_d(f"2026-05-{day:02d}"), n, t, True, 1))  # S1: kelvollinen, ei liputusta
+        if day % 4 == 1:
+            ev.append((_d(f"2026-05-{day:02d}"), t, t, True, 0))  # S2: liputus
+    assert confirm(ev, 90, (1, 1), n_min=3)["confirm"][0, 0] == _day("2026-05-09")
+
+
+def test_s2_and_s1_together_confirm():
+    t = np.array([[True]])
+    ev = [(_d("2026-04-01"), t, t, True, 0), (_d("2026-04-02"), t, t, True, 1), (_d("2026-04-03"), t, t, True, 1)]
+    assert confirm(ev, 90, (1, 1), n_min=3)["confirm"][0, 0] == _day("2026-04-03")
+
+
+def test_speckle_filter_ignores_nan():
+    from hakkuuvahti.change import speckle_filter
+
+    a = np.full((1, 5, 5), -15.0, np.float32)
+    a[0, 2, 2] = np.nan
+    out = speckle_filter(a, 3)
+    assert np.isnan(out[0, 2, 2]) and np.allclose(out[0, 0, 0], -15.0, atol=1e-4)

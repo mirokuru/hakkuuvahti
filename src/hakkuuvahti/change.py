@@ -31,14 +31,19 @@ BLOCK = 100  # riviä kerrallaan, rajoittaa muistinkäyttöä
 
 def _indices(ds: xr.Dataset) -> dict[str, np.ndarray]:
     b, g, r, n, s1, s2 = (ds[k].values.astype(np.float32) for k in ("blue", "green", "red", "nir", "swir16", "swir22"))
-    with np.errstate(divide="ignore", invalid="ignore"):
-        return {
-            "ndvi": (n - r) / (n + r),
-            "nbr": (n - s2) / (n + s2),
-            "bsi": ((s1 + r) - (n + b)) / ((s1 + r) + (n + b)),
-            "ndsi": (g - s1) / (g + s1),
-            "bright": (b + g + r) / 3,
-        }
+    def nd(a, c):
+        # Normalisoitu erotus. Heijastus voi olla hieman negatiivinen (L2A-offset), jolloin nimittäjä
+        # lähestyy nollaa: rajataan [-1, 1], muuten float16-muunnos ylivuotaa äärettömäksi.
+        with np.errstate(divide="ignore", invalid="ignore"):
+            return np.clip((a - c) / (a + c), -1, 1)
+
+    return {
+        "ndvi": nd(n, r),
+        "nbr": nd(n, s2),
+        "bsi": nd(s1 + r, n + b),
+        "ndsi": nd(g, s1),
+        "bright": (b + g + r) / 3,
+    }
 
 
 def load_s2(cache: Path) -> tuple[pd.DatetimeIndex, dict[str, np.ndarray], dict]:
@@ -57,14 +62,36 @@ def load_s2(cache: Path) -> tuple[pd.DatetimeIndex, dict[str, np.ndarray], dict]
     return t, idx, grid
 
 
+def speckle_filter(db: np.ndarray, size: int) -> np.ndarray:
+    """Boxcar-suodatus lineaarisella teholla, NaN-pikselit ohitetaan. (T, H, W) dB -> dB."""
+    if size <= 1:
+        return db
+    from scipy.ndimage import uniform_filter
+
+    lin = np.power(10, db.astype(np.float32) / 10)
+    ok = np.isfinite(lin)
+    lin[~ok] = 0
+    num = uniform_filter(lin, size=(1, size, size), mode="nearest")
+    den = uniform_filter(ok.astype(np.float32), size=(1, size, size), mode="nearest")
+    with np.errstate(divide="ignore", invalid="ignore"):
+        out = 10 * np.log10(num / den)
+    out[~ok] = np.nan
+    return out
+
+
 def load_s1(cache: Path, shape: tuple[int, int]) -> tuple[pd.DatetimeIndex, np.ndarray, np.ndarray]:
-    """S1 voi olla karkeammassa hilassa (20 m). Se monistetaan S2:n 10 m:n hilaan; alueet on
-    kohdistettu 100 m:n hilaan, joten pikselirajat osuvat kohdalleen."""
+    """S1 voi olla karkeammassa hilassa (20 m). Pilkkukohina suodatetaan alkuperäisessä hilassa
+    (s1.spatial_m), minkä jälkeen kuva monistetaan S2:n 10 m:n hilaan; alueet on kohdistettu
+    100 m:n hilaan, joten pikselirajat osuvat kohdalleen."""
+    res10 = config.params()["grid"]["resolution"]
+    spatial_m = config.params()["s1"].get("spatial_m", 0)
     times, vh, orbit = [], [], []
     for f in sorted(cache.glob("*.nc")):
         with xr.open_dataset(f) as ds:
-            v = ds.vh_db.values.astype(np.float16)
+            v = ds.vh_db.values
             fy, fx = shape[0] // v.shape[1], shape[1] // v.shape[2]
+            size = int(round(spatial_m / (res10 * fy))) | 1  # pariton
+            v = speckle_filter(v, size).astype(np.float16)
             if (fy, fx) != (1, 1):
                 v = v.repeat(fy, axis=1).repeat(fx, axis=2)
             times.append(pd.DatetimeIndex(ds.time.values))
@@ -130,61 +157,72 @@ def s1_score(times: pd.DatetimeIndex, vh: np.ndarray, orbit: np.ndarray, forest:
         out[sl] = -zscores(vh[sl].astype(np.float32), times, group, c["min_std"]["vh_db"],
                            c["min_baseline_obs"], t["baseline_years"], t.get("baseline_min_years", 1))
     out = _normalize(out, forest)
-    # Liukuva mediaani taaksepäin (kausaalinen: hälytys voidaan antaa heti viimeisestä kuvasta)
-    sm = np.full_like(out, np.nan)
+    # Liukuva mediaani taaksepäin (kausaalinen: hälytys voidaan antaa heti viimeisestä kuvasta).
+    # Lasketaan lopusta alkuun paikallaan: indeksi i tarvitsee vain aiempia, vielä muuttamattomia arvoja.
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", RuntimeWarning)
-        for i in range(T):
-            sm[i] = np.nanmedian(out[max(0, i - n + 1):i + 1].astype(np.float32), axis=0)
-    return sm
+        for i in range(T - 1, -1, -1):
+            out[i] = np.nanmedian(out[max(0, i - n + 1):i + 1].astype(np.float32), axis=0)
+    return out
 
 
 # ---------------------------------------------------------------- vahvistus
 
 def confirm(events: list[tuple], window_days: int, shape: tuple, n_min: int = 3, ratio: float = 0.6) -> dict:
-    """events: aikajärjestyksessä (aika, liputus, kelvollinen[, riippumaton]). `riippumaton` = havainto,
-    joka yksin kelpaa todisteeksi (lumeton S2 tai S1). Lumikuvan liputus voi avata ehdokkaan ja
-    kerryttää sitä, mutta vahvistukseen tarvitaan ainakin yksi riippumaton liputus: lumitilanteen
-    vaihtelu vuosien välillä tuottaa muuten laajoja vääriä hälytyksiä.
-    Ensimmäinen liputus avaa ehdokkaan.
-    Ehdokas vahvistuu, kun liputuksia on >= n_min (eri päivinä) ja niiden osuus ehdokkaan jälkeisistä
-    kelvollisista havainnoista on >= ratio. Ehdokas hylätään, jos osuus putoaa alle rajan
-    (vähintään n_min havainnon jälkeen) tai ikkuna umpeutuu. Hylätyn tilalle voi avautua uusi."""
+    """Vahvistus pysyvyyden perusteella, sensorikohtaisesti.
+
+    events: aikajärjestyksessä (aika, liputus, kelvollinen[, riippumaton[, sensori]]).
+      riippumaton = havainto, joka yksin kelpaa todisteeksi (lumeton S2 tai S1). Lumikuvan liputus
+        voi avata ehdokkaan, mutta vahvistukseen tarvitaan ainakin yksi riippumaton liputus.
+      sensori = 0 (S2) tai 1 (S1). Liputusten osuus lasketaan sensoreittain, jotta tiheä mutta
+        epäherkkä S1 ei laimenna S2:n liputuksia (tai päinvastoin).
+    Ehdokas vahvistuu, kun
+      - jokin sensori: liputuksia >= n_min (eri päivinä) ja osuus kelvollisista >= ratio, tai
+      - sensorit yhdessä: S2 >= 1 liputus ja S1 >= 2 liputusta osuudella >= ratio.
+    Ehdokas hylätään, kun kaikkien sensorien osuus on pudonnut alle rajan (vähintään n_min
+    havainnon jälkeen), tai ikkuna umpeutuu. Hylätyn tilalle voi avautua uusi."""
     nat = np.int32(-1)
+    S = 2
     cand = np.full(shape, nat, np.int32)
-    last = np.full(shape, nat, np.int32)  # viimeisin liputuspäivä, ettei sama päivä laske kahdesti
-    nf = np.zeros(shape, np.int16)
-    nv = np.zeros(shape, np.int16)
+    last = np.full((S,) + shape, nat, np.int32)  # sama päivä lasketaan kerran
+    nf = np.zeros((S,) + shape, np.int16)
+    nv = np.zeros((S,) + shape, np.int16)
+    indep = np.zeros(shape, bool)
     first = np.full(shape, nat, np.int32)
     conf = np.full(shape, nat, np.int32)
     nflag = np.zeros(shape, np.int16)
-    indep = np.zeros(shape, bool)
+
+    def reset(m):
+        cand[m], indep[m] = nat, False
+        nf[:, m], nv[:, m], last[:, m] = 0, 0, nat
+
     for t, f, v, *rest in events:
         strong = rest[0] if rest else True
+        sn = rest[1] if len(rest) > 1 else 0
         d = np.int32((np.datetime64(t, "D") - EPOCH).astype(int))
         open_ = conf == nat
         f = f & v & open_
         nflag += f
+        reset((cand != nat) & (d - cand > window_days))
         has = cand != nat
-        # vanhentuneet ehdokkaat pois
-        exp = has & (d - cand > window_days)
-        cand[exp], nf[exp], nv[exp], indep[exp] = nat, 0, 0, False
-        has = cand != nat
-        # päivitä olemassa olevat ehdokkaat (sama päivä lasketaan kerran)
-        newday = has & v & open_ & (last != d)
-        nv[newday] += 1
+        newday = has & v & open_ & (last[sn] != d)
+        nv[sn][newday] += 1
         add = newday & f
-        nf[add] += 1
-        last[add] = d
+        nf[sn][add] += 1
+        last[sn][add] = d
         indep |= add & strong
-        ok = has & open_ & indep & (nf >= n_min) & (nf >= ratio * nv)
+        good = (nf >= n_min) & (nf >= ratio * nv)
+        cross = (nf[0] >= 1) & (nf[1] >= 2) & (nf[1] >= ratio * nv[1])
+        ok = has & open_ & indep & (good.any(axis=0) | cross)
         first[ok], conf[ok] = cand[ok], d
         cand[ok] = nat
-        drop = has & open_ & ~ok & (nv >= n_min) & (nf < ratio * nv)
-        cand[drop], nf[drop], nv[drop], indep[drop] = nat, 0, 0, False
-        # uudet ehdokkaat
+        fail = (nv >= n_min) & (nf < ratio * nv)
+        drop = has & open_ & ~ok & (fail | (nv == 0)).all(axis=0) & fail.any(axis=0)
+        reset(drop)
         start = f & (cand == nat) & open_ & ~ok
-        cand[start], nf[start], nv[start], last[start] = d, 1, 1, d
+        cand[start] = d
+        nf[:, start], nv[:, start], last[:, start] = 0, 0, nat
+        nf[sn][start], nv[sn][start], last[sn][start] = 1, 1, d
         indep[start] = (start & strong)[start]
     return {"first": first, "confirm": conf, "nflag": nflag}
 
@@ -237,14 +275,14 @@ def run(area_name: str, use_s1: bool = True) -> dict:
     snow = idx["snow"]
     del idx
 
-    events = [(t, sc2[i] > s2_thr, np.isfinite(sc2[i]) & forest, ~snow[i]) for i, t in enumerate(t2.values)]
+    events = [(t, sc2[i] > s2_thr, np.isfinite(sc2[i]) & forest, ~snow[i], 0) for i, t in enumerate(t2.values)]
     sc1, t1 = None, pd.DatetimeIndex([])
     if use_s1 and any((area.cache_dir / "s1").glob("*.nc")):
         log.info("ladataan S1")
         t1, vh, orbit = load_s1(area.cache_dir / "s1", forest.shape)
         sc1 = s1_score(t1, vh, orbit, forest)
         del vh
-        events += [(t, sc1[i] > s1_thr, np.isfinite(sc1[i]) & forest) for i, t in enumerate(t1.values)]
+        events += [(t, sc1[i] > s1_thr, np.isfinite(sc1[i]) & forest, True, 1) for i, t in enumerate(t1.values)]
     events.sort(key=lambda e: e[0])
     log.info("vahvistetaan %d havainnosta", len(events))
     res = confirm(events, prm["confirm_window_days"], forest.shape, prm["confirm_n"], prm.get("confirm_ratio", 0.6))

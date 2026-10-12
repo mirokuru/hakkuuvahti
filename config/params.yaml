@@ -21,6 +21,7 @@ s2:
 s1:
   orbit: null                # null = molemmat; aikasarja lasketaan relatiivisen radan mukaan
   smooth_n: 3                # peräkkäisten kuvien mediaani pilkkukohinaa vastaan
+  spatial_m: 50              # pilkkukohinan tilasuodatus (boxcar, lineaarinen teho); raivaukset ovat satoja metrejä
   resolution: 20             # m; 4x vähemmän levytilaa kuin 10 m, pilkkukohina vaatii tasoitusta joka tapauksessa.
                              # Alueen voi ohittaa areas.yaml:ssa avaimella s1_resolution.
 
