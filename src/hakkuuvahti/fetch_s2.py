@@ -58,7 +58,7 @@ def fetch_month(area: config.Area, month: pd.Period) -> xr.Dataset | None:
         groupby="solar_day",
         resampling={"scl": "nearest", "cloud": "nearest", "*": "bilinear"},
         chunks={"x": prm["grid"]["chunk"], "y": prm["grid"]["chunk"]},
-        pool=16,
+        pool=prm.get("fetch", {}).get("pool", 6),
     ).compute()
 
     valid = _mask(ds.scl.values, ds.cloud.values, p) & (ds.red.values > 0)

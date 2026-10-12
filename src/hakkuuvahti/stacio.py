@@ -86,7 +86,7 @@ def cached_monthly(
     cache_dir.mkdir(parents=True, exist_ok=True)
     all_months = list(months(start, end))
     fresh = set(all_months[-refresh_last:]) if refresh_last else set()
-    paths = []
+    paths, failed = [], []
     for m in all_months:
         if m.month in skip_months:
             continue
@@ -97,7 +97,15 @@ def cached_monthly(
             continue
         check_storage(cache_dir.parents[1])
         log.info("haetaan %s %s", cache_dir.name, m)
-        ds = _retry(lambda: fetch_month(m), f"{cache_dir.name} {m}")
+        try:
+            ds = _retry(lambda: fetch_month(m), f"{cache_dir.name} {m}")
+        except StorageFull:
+            raise
+        except Exception as e:  # noqa: BLE001
+            # Ei .empty-merkkiä: kuukausi haetaan uudelleen seuraavalla ajolla
+            log.error("%s %s ohitettiin: %s: %s", cache_dir.name, m, type(e).__name__, str(e)[:200])
+            failed.append(str(m))
+            continue
         if ds is None or ds.sizes.get("time", 0) == 0:
             empty.touch()
             nc.unlink(missing_ok=True)
@@ -109,6 +117,8 @@ def cached_monthly(
         ds.to_netcdf(tmp, encoding=enc, engine="netcdf4")
         tmp.replace(nc)
         paths.append(nc)
+    if failed:
+        log.error("%s: %d kuukautta epäonnistui (%s), aja haku uudelleen", cache_dir.name, len(failed), ", ".join(failed))
     return paths
 
 

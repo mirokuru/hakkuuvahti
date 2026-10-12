@@ -92,6 +92,9 @@ reference:
     key_env: MML_API_TOKEN
     wmts: https://avoin-karttakuva.maanmittauslaitos.fi/avoin/wmts
     ortokuva_layer: ortokuva
+    # Kiinteistöjaotus (palstat), avoin, ei omistajatietoja eikä päivämääriä (PLAN §12)
+    kiinteistot: https://avoin-paikkatieto.maanmittauslaitos.fi/kiinteisto-avoin/simple-features/v3
+    palsta_collection: PalstanSijaintitiedot
 
   yva:
     url: https://www.ymparisto.fi/fi/osallistu-ja-vaikuta/ymparistovaikutusten-arviointi/yva-hankkeet

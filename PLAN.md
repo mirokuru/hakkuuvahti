@@ -370,8 +370,12 @@ Signaali hyödynnetään siksi ilman henkilötietoja:
    datakeskusrekisteri kerää jo kuntien päätöksiä.
 2. **Kiinteistöjaotuksen muutokset ilman omistajia:** MML:n kiinteistörekisterikartta
    (rajat). Vertaillaan tilannekuvia ajan yli. Laaja kiinteistöjen yhdistäminen tai uudelleenlohkominen
-   metsäalueella kertoo, että joku kokoaa aluetta. **Selvitettävä:** avoimuus, muutoshistorian
-   saatavuus ja käyttöehdot (vaatii MML-avaimen). Kiinteistötunnuksia ei julkaista.
+   metsäalueella kertoo, että joku kokoaa aluetta. Kiinteistötunnuksia ei julkaista.
+   **Tarkistettu 2026-10-12:** MML:n avoin OGC API (`kiinteisto-avoin/simple-features/v3`, API-avain)
+   antaa palstat polygoneina (`PalstanSijaintitiedot`). Mukana on vain kiinteistötunnus ja sijainti:
+   ei omistajia eikä päivämääriä. **Muutoshistoriaa ei siis saa rajapinnasta.** Muutokset havaitaan
+   omista tilannekuvista (esim. kuukausittain hankealueilta) vasta tästä eteenpäin, eikä
+   takautuvaa testiä voi tehdä. Tunnuksia käytetään vain sisäisesti muutosten tunnistamiseen (§9).
 
 **Rooli:** maakauppa kertoo, että hanke on tulossa, ei että metsää kaadetaan. Signaali ei siksi ole
 hälytystaso vaan **hankelistan täydentäjä**. Se löytää hankkeita, joita datakeskusrekisterissä ei vielä ole,

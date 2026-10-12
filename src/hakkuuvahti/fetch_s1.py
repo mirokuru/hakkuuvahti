@@ -48,7 +48,7 @@ def fetch_month(area: config.Area, month: pd.Period) -> xr.Dataset | None:
         ds = odc.stac.load(
             its, bands=src["bands"], crs=area.crs, resolution=area.s1_resolution,
             x=(area.bbox[0], area.bbox[2]), y=(area.bbox[1], area.bbox[3]),
-            groupby="solar_day", resampling="bilinear", pool=8,
+            groupby="solar_day", resampling="bilinear", pool=prm.get("fetch", {}).get("pool", 6),
         ).compute()
         vh = ds.vh.values[0]
         if np.isfinite(vh).mean() < 0.5 or np.nanmax(vh) <= 0:

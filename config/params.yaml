@@ -62,6 +62,9 @@ score:
   yva_threshold_ha: 200
   sensitive_distance_m: 1000
 
+fetch:
+  pool: 6          # lukusäikeitä per haku; liian monta rinnakkaista hakua katkoo osittaiset luvut (HTTP 206)
+
 storage:
   # Läppärin suojaus: haku pysähtyy, jos jompikumpi raja ylittyy.
   # Huom. WSL:n virtuaalilevy ei pienene itsestään, vaikka tiedostoja poistetaan.
