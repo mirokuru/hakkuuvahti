@@ -8,7 +8,6 @@ from functools import cache
 from pathlib import Path
 
 import yaml
-from dotenv import load_dotenv
 
 ROOT = Path(__file__).resolve().parents[2]
 CONFIG_DIR = ROOT / "config"
@@ -18,15 +17,22 @@ OUT_DIR = ROOT / "out"
 
 def load_secrets() -> None:
     """Lataa avaimet ympäristöön. Järjestys: valmiit ympäristömuuttujat, $HAKKUUVAHTI_SECRETS,
-    repon .env, ~/.config/hakkuuvahti/secrets.env. Avaimia ei koskaan tallenneta repoon."""
+    repon .env, ~/.config/hakkuuvahti/secrets.env, ~/.config/luontokartoittaja/secrets.env
+    (sama MML-avain kuin käyttäjän toisessa projektissa). Avaimia ei koskaan tallenneta repoon.
+    Tyhjä arvo ei peitä myöhemmän tiedoston arvoa."""
     candidates = [
         os.environ.get("HAKKUUVAHTI_SECRETS"),
         ROOT / ".env",
         Path.home() / ".config" / "hakkuuvahti" / "secrets.env",
+        Path.home() / ".config" / "luontokartoittaja" / "secrets.env",
     ]
+    from dotenv import dotenv_values
+
     for c in candidates:
         if c and Path(c).is_file():
-            load_dotenv(c, override=False)
+            for k, v in dotenv_values(c).items():
+                if v and not os.environ.get(k):
+                    os.environ[k] = v
 
 
 @cache

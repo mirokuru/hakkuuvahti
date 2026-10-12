@@ -22,4 +22,26 @@ areas:
       declarations_from: 2026-01-01
       cutting_purpose: 5
       min_declaration_ha: 20
-  # Lisätään: kajaani (positiivinen), vaala (seuranta), kontrollikunta (negatiivinen)
+  kajaani_otanmaki:
+    role: positive   # tunnettu laaja raivaus
+    description: >
+      Palvelinkeskus Kajaani-Otanmäki (datakeskusrekisteri: rakenteilla, n. 405 ha). Metsänkäyttöilmoitus
+      1-2026-13679 (maankäyttömuodon muutos) 255 ha saapui 28.1.2026. Rekisterin sijainti on arvio;
+      alue laajennettu kattamaan ilmoituksen + n. 1,5 km.
+    bbox: [502700, 7106700, 511500, 7111800]
+    rekisteri_ids: [66ea72dd-e11b-4987-89a4-a3c273b8d04b]
+    validation:
+      declarations_from: 2026-01-01
+      cutting_purpose: 5
+      min_declaration_ha: 20
+  vaala_datakeskus:
+    role: watch      # seurantakohde: puiden kaato suunniteltu talvelle 2026-2027 (PLAN §5)
+    description: >
+      Vaalan datakeskus (datakeskusrekisteri: YVA vireillä, kaava-alue n. 380 ha). Ilmoitettu
+      kaatoala enintään n. 170 ha (Kaleva). 12.10.2026: ei maankäyttömuodon muutosta koskevia ilmoituksia.
+    bbox: [481100, 7157500, 487100, 7163500]
+    rekisteri_ids: [9aeb0733-4f93-4e8e-a70c-605ff8971ccb]
+  puolanka_kontrolli:
+    role: negative   # tavallinen metsätalousalue, ei datakeskushankkeita rekisterissä
+    description: Puolanka, 10 x 10 km metsätalousaluetta. Mittaa väärien hälytysten tasoa.
+    bbox: [516300, 7198000, 526300, 7208000]

@@ -22,6 +22,8 @@ def main(argv: list[str] | None = None) -> int:
     c = sub.add_parser("change", help="pohjataso + muutostunnistus")
     c.add_argument("area")
     c.add_argument("--no-s1", action="store_true", help="vain S2 (esim. kun S1-haku on kesken)")
+    up = sub.add_parser("update", help="koko ketju: ref -> fetch -> change -> alerts")
+    up.add_argument("areas", nargs="+")
     al = sub.add_parser("alerts", help="hälytystasot 1 (paperisignaali) ja 4 (YVA-kynnys)")
     al.add_argument("area")
     al.add_argument("--asof", help="takautuvasti: mitä olisi tiedetty tänä päivänä (ei tallenna tilaa)")
@@ -60,6 +62,17 @@ def main(argv: list[str] | None = None) -> int:
         from . import fetch_ref
 
         fetch_ref.run(args.area)
+        return 0
+    if args.cmd == "update":
+        from . import alerts, change, fetch_ref, fetch_s1, fetch_s2
+
+        for a in args.areas:
+            logging.getLogger("hakkuuvahti").info("== %s", a)
+            fetch_ref.run(a)
+            fetch_s2.run(a)
+            fetch_s1.run(a)
+            change.run(a)
+            alerts.run(a)
         return 0
     if args.cmd == "alerts":
         from . import alerts

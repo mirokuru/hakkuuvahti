@@ -353,3 +353,29 @@ Tason 2 periaatteet:
   Myöhempi muutos samalla alueella on uusi hälytys vasta yli 180 päivän päästä.
 - **Tarkkuus:** tason 2 hälytykset ovat todellisia muutoksia, mutta kaikki eivät liity hankkeeseen.
   Ne ovat vihjeitä, jotka tarkistetaan kuvasta.
+
+---
+
+## 12. Idea: hankkeiden löytäminen ennen maastotöitä (2026-10-12)
+
+**Havainto:** maakauppa on usein ensimmäinen konkreettinen merkki suurhankkeesta, jopa vuosia ennen
+metsänkäyttöilmoitusta (esim. Google, Vaala n. 900 ha, 2/2026).
+
+**Periaate:** omistajatietoja ei haeta (§9). Lainhuuto- ja kauppahintatiedoissa näkyisi myyjä, joka on
+usein yksityinen metsänomistaja. Ne ovat lisäksi tietääkseni maksullisia ja käyttöoikeuden takana.
+Signaali hyödynnetään siksi ilman henkilötietoja:
+
+1. **Ostaja eli yritykset:** PRH:n avoin YTJ-data. Uudet hankeyhtiöt, esim. tunnetun emoyhtiön
+   tytäryhtiöt tai toimiala datakeskus. Kuntien ja valtion maakaupat ovat julkisia päätöksiä, ja
+   datakeskusrekisteri kerää jo kuntien päätöksiä.
+2. **Kiinteistöjaotuksen muutokset ilman omistajia:** MML:n kiinteistörekisterikartta
+   (rajat). Vertaillaan tilannekuvia ajan yli. Laaja kiinteistöjen yhdistäminen tai uudelleenlohkominen
+   metsäalueella kertoo, että joku kokoaa aluetta. **Selvitettävä:** avoimuus, muutoshistorian
+   saatavuus ja käyttöehdot (vaatii MML-avaimen). Kiinteistötunnuksia ei julkaista.
+
+**Rooli:** maakauppa kertoo, että hanke on tulossa, ei että metsää kaadetaan. Signaali ei siksi ole
+hälytystaso vaan **hankelistan täydentäjä**. Se löytää hankkeita, joita datakeskusrekisterissä ei vielä ole,
+ja lisää niille tarkastelualueen ennen maastotöitä. Seuranta tapahtuu sen jälkeen tasoilla 1–4.
+
+**Varaus:** monesta maakaupasta ei tule hanketta, ja kauppoja tehdään muihinkin tarkoituksiin. Siksi
+signaali yhdistetään muuhun tietoon (yhtiön toimiala, kunnan kaavoitusaloite) ennen kuin alue lisätään listaan.

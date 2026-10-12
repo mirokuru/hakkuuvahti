@@ -11,7 +11,7 @@ observation:
   sentinel1:
     stac: https://planetarycomputer.microsoft.com/api/stac/v1
     collection: sentinel-1-rtc
-    bands: [vv, vh]
+    bands: [vh]          # VV:tä ei käytetä muutostunnistuksessa (Muhoksen PoC haettu vv+vh)
     sign_with: planetary-computer
 
 reference:
