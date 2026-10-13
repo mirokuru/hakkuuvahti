@@ -527,6 +527,16 @@ signaali yhdistetään muuhun tietoon (yhtiön toimiala, kunnan kaavoitusaloite)
    skriptillä `run2.sh`. Siinä kunkin alueen analyysi ajetaan heti haun jälkeen, yksi kerrallaan.
    **Käynnistetty 2026-10-13 klo 10.05.** Vähämetsäisiä 10, kärjessä Pyhäjoki 2, Toholampi, Keminmaa ja Vaala 3.
 
+### Hälytyslistasivu (2026-10-13)
+- https://claude.ai/artifact/MNRdJo5zRLqCe7UhredA4H. Sivu on yksityinen, ja omistaja jakaa sen Share-valikosta.
+- Hälytykset ovat sivun tietokannassa, kokoelmassa `halytykset` (vain omistaja kirjoittaa). Käyttäjien merkinnät ovat kokoelmassa
+  `tilat` (tila ja huomio; Contributor ja ylöspäin kirjoittavat).
+- **Päivitys:** `hakkuuvahti alerts <alue>` → `hakkuuvahti export` → tiedostot `out/halytykset_export/*.json` kirjoitetaan
+  kokoelmaan `halytykset` (ArtifactData batch, 50 kerrallaan). Sivua ei tarvitse julkaista uudelleen.
+- Kontrollialueet (`role: negative`) jätetään pois. Kiinteistötunnuksia ei viedä.
+- Avoimia asioita: sivulta puuttuvat vanhentuneiden hälytysten poisto (hälytys, joka ei enää ole voimassa, jää näkyviin) ja kuvat
+  (Sentinel-2-rajaukset assets-kyvyllä).
+
 ### Seuraavaksi
 2. **Taso B:n positiivinen validointi** rakenteilla olevilla hankkeilla, kun niiden data valmistuu.
 3. **Hälytyslista käyttäjille:** sivu, jossa ovat kaikkien alueiden hälytykset prioriteetin mukaan, kartat ja ohje

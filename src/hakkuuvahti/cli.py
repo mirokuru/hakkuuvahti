@@ -19,6 +19,7 @@ def main(argv: list[str] | None = None) -> int:
     pr.add_argument("--force", action="store_true", help="lataa uudelleen, vaikka tämän päivän kopio on jo")
     tg = sub.add_parser("triage", help="esiseula: hankelistan hakujärjestys -> out/watchlist/jarjestys.csv")
     tg.add_argument("--min-forest", type=float, default=0.3, help="vähämetsäinen, jos metsää alle tämän osuuden")
+    sub.add_parser("export", help="kaikkien alueiden hälytykset hälytyslistasivulle -> out/halytykset_export.json")
     r = sub.add_parser("ref", help="hae viranomaisaineistot alueelle")
     r.add_argument("area")
     c = sub.add_parser("change", help="pohjataso + muutostunnistus")
@@ -64,6 +65,11 @@ def main(argv: list[str] | None = None) -> int:
         from . import fetch_ref
 
         fetch_ref.run(args.area)
+        return 0
+    if args.cmd == "export":
+        from . import export
+
+        export.run()
         return 0
     if args.cmd == "triage":
         from . import triage

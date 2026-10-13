@@ -1,0 +1,55 @@
+"""Hälytykset käyttäjille (PLAN §13): kaikkien alueiden halytykset.json yhdeksi listaksi
+hälytyslistasivun tietokantaan (dokumentti per hälytys).
+
+Kontrollialueet (role: negative) jätetään pois. Geometria yksinkertaistetaan sivua varten."""
+from __future__ import annotations
+
+import json
+import logging
+import re
+from datetime import datetime, timezone
+
+from shapely.geometry import mapping, shape
+
+from . import config
+
+log = logging.getLogger(__name__)
+DROP = {"tila", "huomio"}  # tila pidetään sivun omassa tietokannassa (käyttäjät merkitsevät)
+
+
+def doc_id(alert_id: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_-]", "_", alert_id)
+
+
+def run() -> list[dict]:
+    from pyproj import Transformer
+
+    now = datetime.now(timezone.utc).isoformat(timespec="seconds")
+    to_tm = Transformer.from_crs(4326, 3067, always_xy=True)
+    docs = []
+    for name in config.all_areas():
+        area = config.area(name)
+        f = area.out_dir / "halytykset.json"
+        if area.role == "negative" or not f.exists():
+            continue
+        for a in json.loads(f.read_text()):
+            g = shape(a["geometria"])
+            c = g.representative_point()
+            d = {k: v for k, v in a.items() if k not in DROP}
+            d["geometria"] = mapping(g.simplify(1e-4, preserve_topology=True))
+            d["keskipiste"] = [round(c.y, 5), round(c.x, 5)]
+            x, y = to_tm.transform(c.x, c.y)
+            d["keskipiste_km"] = [round(x / 1000, 1), round(y / 1000, 1)]  # ETRS-TM35FIN, yleiskartta
+            d["viety"] = now
+            docs.append({"id": doc_id(a["id"]), "data": d})
+    out = config.ROOT / "out" / "halytykset_export.json"
+    out.write_text(json.dumps(docs, ensure_ascii=False))
+    # Yksi tiedosto per dokumentti tietokantaan kirjoittamista varten (ArtifactData file_path)
+    per = out.with_suffix("")
+    per.mkdir(exist_ok=True)
+    for f in per.glob("*.json"):
+        f.unlink()
+    for d in docs:
+        (per / f"{d['id']}.json").write_text(json.dumps(d["data"], ensure_ascii=False))
+    log.info("kirjoitettu %s: %d hälytystä, %.0f kt", out, len(docs), out.stat().st_size / 1024)
+    return docs
