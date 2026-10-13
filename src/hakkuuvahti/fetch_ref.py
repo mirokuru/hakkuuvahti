@@ -1,6 +1,6 @@
 """Viranomaisaineistot alueelle -> data/cache/<alue>/ref.gpkg (taso per aineisto).
 
-Omistaja- tai kiinteistötietoja ei haeta (PLAN §9)."""
+Omistaja- tai kiinteistötietoja ei haeta eikä tallenneta (PLAN §9)."""
 from __future__ import annotations
 
 import io
@@ -16,6 +16,26 @@ from . import config
 log = logging.getLogger(__name__)
 TIMEOUT = 300
 PAGE = 5000
+# Kiinteistötunnukset poistetaan heti haun jälkeen (PLAN §9): Ryhdin lupa- ja rakennustiedoissa ne ovat mukana.
+PRIVATE = {"property_identifier", "sijaintikiinteisto"}
+PERMITS = "ryhti_lupa_rakennukset"
+
+
+def first_seen(g: gpd.GeoDataFrame, out, layer: str) -> gpd.GeoDataFrame:
+    """Lisää sarakkeen nahty_ensin: päivä, jona työkalu näki luvan ensimmäisen kerran (aiemmasta
+    tilannekuvasta, muuten tänään). Ryhti kertoo vain viimeisimmän muokkauksen ajan."""
+    from datetime import date
+
+    g = g.copy()
+    g["nahty_ensin"] = str(date.today())
+    try:
+        prev = gpd.read_file(out, layer=layer, ignore_geometry=True)
+    except Exception:  # noqa: BLE001 - ensimmäinen haku
+        return g
+    if "nahty_ensin" in prev and "building_key" in prev:
+        seen = dict(zip(prev.building_key, prev.nahty_ensin))
+        g["nahty_ensin"] = [seen.get(k, d) for k, d in zip(g.building_key, g.nahty_ensin)]
+    return g
 
 
 def wfs_get(url: str, layer: str, geom: str, bbox: tuple, crs: str, cql: str | None = None,
@@ -112,6 +132,9 @@ def run(area_name: str, margin_m: float = 2000) -> None:
         log.info("%-36s %5d kohdetta", name, len(g))
         if g.empty:
             continue
+        g = g.drop(columns=[c for c in g.columns if c in PRIVATE])
+        if name == PERMITS:
+            g = first_seen(g, out, name)
         # GeoPackage ei tue sekalaisia/listatyyppejä: muunnetaan objektit tekstiksi
         for col in g.columns:
             if col != "geometry" and g[col].dtype == object:

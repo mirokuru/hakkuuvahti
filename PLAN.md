@@ -434,6 +434,27 @@ Kalibrointi testialueilla:
    - → **Ehdotus, taso 1b "lupasignaali":** uusi rakentamislupa (toimenpide 01/02, luokka 02, tai mikä tahansa
      toimenpide 08) hankevyöhykkeellä tai rekisterin sijainnilla. Kerrosalat summataan; kynnys esimerkiksi ≥ 1 000 m².
      Kun raivaus havaitaan, kerrotaan myös, onko vyöhykkeellä lupia.
+   - **Lupasignaali toteutettu (2026-10-13):** `alerts.level1b` (`taso: 1`, `tyyppi: lupasignaali`).
+     - Rajaus on koko tarkastelualue eikä hankevyöhyke. Rekisterin sijainti oli Kajaanissa 3,5 km:n päässä, ja
+       vyöhyke syntyi vasta 1/2026 ilmoituksesta, jolloin signaali olisi tullut vasta 11.2.2026.
+     - Kelpaavat luvat: uusi rakennus tai laajennus luokassa 02, tai mikä tahansa luokka toimenpiteellä 08.
+     - Ryhmittely 400 m. Ryhmästä syntyy hälytys, jos kerrosalaa on ≥ 1 000 m² tai mukana on maisemaa muuttava toimenpide.
+     - Korotukset: `hankevyohykkeella` ja `hankkeen_sijainnilla`.
+     - Ensimmäinen havainto: `fetch_ref` kirjaa `nahty_ensin`. Takautuvassa testissä käytetään Ryhdin
+       muokkausaikaleimaa, joka on myöhäisin mahdollinen.
+     - Tasot 2, 4 (havaittu) ja B kertovat, onko vyöhykkeellä Ryhtiin kirjattuja lupia. Jos ei ole, jatkotoimi on kysyä
+       rakennusvalvonnalta.
+     - `fetch_ref` poistaa kiinteistötunnukset (`property_identifier`, `sijaintikiinteisto`) ennen tallennusta.
+       Myös aiemmat välimuistit on siivottu.
+
+     Takautuva testi:
+
+     | Alue | Lupasignaali | Huomio |
+     |---|---|---|
+     | Kajaani | **10.9.2025** (16 lupaa, 9 185 m²) | 5 kk ennen hakkuuilmoitusta |
+     | Muhos | 13.5.2026 (2 lupaa, 2 725 m², 5 km raivauksesta) | todennäköisesti ei liity hankkeeseen |
+     | Vaala | 17.6.2026 (1 lupa, 1 722 m², 1 km rekisterin sijainnista) | tarkistettava |
+     | Puolanka | – | |
 
 ---
 

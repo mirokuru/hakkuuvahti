@@ -1,3 +1,4 @@
+import json
 import geopandas as gpd
 import pandas as pd
 from shapely.geometry import box
@@ -94,3 +95,31 @@ def test_level2_counts_sensitive_change_inside_zone(tmp_path):
     out = alerts.level2(A, d, [], P, "2026-04-20")
     assert len(out) == 1 and abs(out[0]["pinta_ala_ha"] - 9) < 0.5
     assert alerts.level2(A, d, [], P, "2026-04-05") == []   # ennen muutosta
+
+
+def _permits(rows):
+    from shapely.geometry import Point
+    g = gpd.GeoDataFrame([{k: v for k, v in r.items() if k != "xy"} for r in rows],
+                         geometry=[Point(*r["xy"]) for r in rows], crs=3067)
+    g["pvm"] = pd.to_datetime(g["pvm"], utc=True)
+    g["tunnettu"] = g["pvm"] + pd.Timedelta(days=90)
+    return g
+
+
+def test_level1b_groups_permits_and_applies_thresholds():
+    perm = _permits([
+        {"xy": (1000, 1000), "pvm": "2025-06-04", "luokka": "02", "toimenpide": "01", "ala": 607.0, "avain": "a"},
+        {"xy": (1100, 1000), "pvm": "2025-06-04", "luokka": "02", "toimenpide": "01", "ala": 607.0, "avain": "b"},
+        {"xy": (8000, 8000), "pvm": "2025-06-04", "luokka": "02", "toimenpide": "01", "ala": 300.0, "avain": "c"},  # pieni
+        {"xy": (5000, 1000), "pvm": "2025-06-04", "luokka": "05", "toimenpide": "01", "ala": 5000.0, "avain": "d"},  # pientalo
+        {"xy": (1000, 8000), "pvm": "2025-08-01", "luokka": "03", "toimenpide": "08", "ala": 0.0, "avain": "e"},  # maisema
+        {"xy": (3000, 3000), "pvm": "2024-06-04", "luokka": "02", "toimenpide": "01", "ala": 9000.0, "avain": "f"},  # vanha
+    ])
+    decl = _decl([_row("x", 1, [1], box(9900, 9900, 9950, 9950))])  # pieni harvennus, ei vyöhykettä
+    area = _Area()
+    area.crs = "EPSG:3067"
+    out = alerts.level1b(area, perm, decl, [], P, "2026-01-01")
+    kinds = sorted((a["tyyppi"], round(sum(1 for _ in a["todisteet"])), "maisemaa_muuttava_toimenpide" in a["korotukset"])
+                   for a in out)
+    assert kinds == [("lupasignaali", 1, True), ("lupasignaali", 2, False)]
+    assert all("kiinteist" not in json.dumps(a) for a in out)

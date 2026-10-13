@@ -60,6 +60,112 @@ def declarations(area: config.Area) -> gpd.GeoDataFrame:
     return g.rename(columns={"AREA": "ha", "DECLARATIONARRIVALDATE": "saapui", "UPDATETIME": "paivitetty"})
 
 
+RYHTI_URL = "https://ryhti-palvelut.syke.fi"
+CLASS = {"01": "vapaa-ajan asuinrakennus", "02": "toimisto-, tuotanto-, yhdyskuntatekniikan tai muu rakennus",
+         "03": "talousrakennus", "04": "saunarakennus", "05": "pientalo", "06": "kerrostalo", "07": "julkinen rakennus"}
+ACTION = {"01": "uusi rakennus", "02": "laajentaminen", "03": "uudelleen rakentamiseen verrattava muutostyö",
+          "04": "muu muutostyö", "05": "purkaminen", "08": "maisemaa muuttava toimenpide"}
+
+
+def permits(area: config.Area) -> gpd.GeoDataFrame:
+    """Ryhdin rakentamisluvat (rakennuksittain). tunnettu = milloin lupa oli viimeistään nähtävissä:
+    työkalun oma ensimmäinen havainto tai Ryhdin muokkausaikaleima, kumpi aiempi."""
+    try:
+        g = gpd.read_file(area.cache_dir / "ref.gpkg", layer="ryhti_lupa_rakennukset")
+    except Exception:  # noqa: BLE001 - tasoa ei ole (aja `hakkuuvahti ref`)
+        return gpd.GeoDataFrame(columns=["pvm", "tunnettu", "luokka", "toimenpide", "ala", "avain"],
+                                geometry=[], crs=area.crs)
+    code = lambda s: s.map(lambda u: str(u).rsplit("/", 1)[-1] if isinstance(u, str) else None)  # noqa: E731
+    known = pd.to_datetime(g["modified_timestamp_utc"], utc=True, errors="coerce")
+    if "nahty_ensin" in g:
+        known = pd.concat([known, pd.to_datetime(g["nahty_ensin"], utc=True, errors="coerce")], axis=1).min(axis=1)
+    out = gpd.GeoDataFrame({
+        "pvm": pd.to_datetime(g["decision_date"].str[:10], utc=True, errors="coerce"),
+        "tunnettu": known,
+        "luokka": code(g["main_purpose"]), "toimenpide": code(g["construction_action_type"]),
+        "tila": code(g["status_of_construction_action"]),
+        "ala": pd.to_numeric(g["gross_floor_area"], errors="coerce").fillna(0),
+        "avain": g["building_key"].astype(str),
+    }, geometry=g.geometry, crs=g.crs)
+    return out.to_crs(area.crs)
+
+
+def _permit_hits(perm, zone, p) -> gpd.GeoDataFrame:
+    """Lupasignaaliin kelpaavat luvat vyöhykkeellä: uusi rakennus tai laajennus kelpaavassa luokassa,
+    tai mikä tahansa luokka, jos toimenpide on esim. maisemaa muuttava."""
+    if zone is None or zone.is_empty or perm.empty:
+        return perm.iloc[0:0]
+    q = perm[perm.pvm >= pd.Timestamp(str(p["l1_from"]), tz="UTC")]
+    ok = (q.luokka.isin(p["l1b_classes"]) & q.toimenpide.isin(p["l1b_actions"])) | q.toimenpide.isin(p["l1b_any_actions"])
+    q = q[ok]
+    return q[q.within(zone)]
+
+
+def permit_note(perm, zone, p) -> str:
+    """Lause tasojen 2, 4 ja B kuvaukseen: onko vyöhykkeellä Ryhtiin kirjattuja rakentamislupia."""
+    hits = _permit_hits(perm, zone, p)
+    if len(hits):
+        return (f" Hankevyöhykkeellä on {len(hits)} Ryhtiin kirjattua rakentamislupaa (yhteensä "
+                f"{_fmt_ha(hits.ala.sum())} m² kerrosalaa, päätökset {_fmt_d(hits.pvm.min())}–{_fmt_d(hits.pvm.max())}).")
+    return (" Hankevyöhykkeellä ei ole Ryhtiin kirjattuja rakentamislupia. Puuttuminen ei yksin todista, ettei lupaa "
+            "tai ilmoitusta valmistelevista toimenpiteistä ole: sen voi tarkistaa kunnan rakennusvalvonnasta.")
+
+
+def level1b(area, perm, decl, projects, p, asof) -> list[dict]:
+    """Taso 1 (lupasignaali): tarkastelualueelle kirjattu rakentamislupa. Kajaanissa luvat (6/2025)
+    olivat Ryhdissä viimeistään 9/2025, noin 5 kk ennen maankäyttömuodon muutosta koskevaa
+    metsänkäyttöilmoitusta (PLAN §11)."""
+    import hashlib
+
+    # Koko tarkastelualue kuten tasolla 1: rekisterin sijainti voi olla kilometrien päässä (Kajaani 3,5 km),
+    # ja hankevyöhyke syntyy usein vasta hakkuuilmoituksesta, jolloin lupasignaali ei olisi enää ennakkotieto.
+    zone = project_zone(area, decl, projects, p, asof)
+    hits = _permit_hits(perm, box(*area.bbox), p)
+    out = []
+    kor = _escalations(projects, p)
+    hanke = projects[0]["nimi"] if projects else area.name
+    vaihe = f" Hankkeen vaihe datakeskusrekisterissä: {projects[0]['vaihe_teksti']}." if projects else ""
+    for grp in groups(hits, config.params()["cluster"]["buffer_m"]):
+        m2 = float(grp.ala.sum())
+        landscape = grp.toimenpide.isin(p["l1b_any_actions"]).any()
+        if m2 < p["l1b_min_m2"] and not landscape:
+            continue
+        first = grp.sort_values(["pvm", "avain"]).iloc[0]
+        anchor = hashlib.sha1(first.avain.encode()).hexdigest()[:10]
+        lajit = ", ".join(sorted({f"{ACTION.get(r.toimenpide, r.toimenpide)} ({CLASS.get(r.luokka, r.luokka)})"
+                                  for r in grp.itertuples()}))
+        on_site = any(site.intersects(grp.union_all()) for site in register_sites(area, projects))
+        in_zone = zone is not None and grp.union_all().intersects(zone)
+        out.append({
+            "id": f"{area.name}:1b:{anchor}",
+            "alue": area.name, "taso": 1, "tyyppi": "lupasignaali",
+            "otsikko": f"Rakentamislupia tarkastelualueella: {len(grp)} kpl, {_fmt_ha(m2)} m² ({hanke})",
+            "kuvaus": (f"Rakennetun ympäristön tietojärjestelmään (Ryhti) on kirjattu hankkeen tarkastelualueelle {len(grp)} "
+                       f"rakentamislupaa, yhteensä noin {_fmt_ha(m2)} m² kerrosalaa. Päätökset {_fmt_d(grp.pvm.min())}–"
+                       f"{_fmt_d(grp.pvm.max())}; toimenpiteet: {lajit}.{vaihe} Avoimesta luokituksesta ei näe "
+                       f"rakennusten tarkkaa käyttötarkoitusta, eikä lupa kerro, onko rakentaminen alkanut."),
+            "jatkotoimi": ("Lupapäätökset ovat julkisia asiakirjoja: pyydä ne kunnan rakennusvalvonnasta. Selvitä, "
+                           "liittyvätkö luvat hankkeeseen ja missä vaiheessa hankkeen YVA-menettely oli lupapäätösten aikaan."),
+            "tapahtuma_pvm": str(grp.pvm.min().date()),
+            "pinta_ala_ha": None, "pinta_alan_lahde": "ilmoitettu",
+            "korotukset": kor + (["hankkeen_sijainnilla"] if on_site else [])
+                          + (["hankevyohykkeella"] if in_zone else [])
+                          + (["maisemaa_muuttava_toimenpide"] if landscape else []),
+            "prioriteetti": "korkea",
+            "hanke": projects, "geometria": _wgs(grp.union_all().buffer(25), area.crs),
+            "todisteet": [{"lahde": "Ryhti, rakentamisluvat (Syke, CC BY 4.0)", "tunniste": None, "url": RYHTI_URL,
+                           "kuvaus": f"päätös {_fmt_d(r.pvm)}, {ACTION.get(r.toimenpide, r.toimenpide)}, "
+                                     f"{CLASS.get(r.luokka, r.luokka)}, {_fmt_ha(r.ala)} m²"}
+                          for r in grp.sort_values("pvm").itertuples()],
+            "menetelma": (f"Taso 1 (lupasignaali): Ryhdin rakentamisluvat tarkastelualueella, päätös {p['l1_from']} alkaen; "
+                          f"luokka {p['l1b_classes']} ja toimenpide {p['l1b_actions']}, tai toimenpide {p['l1b_any_actions']}. "
+                          f"Luvat ryhmitellään {config.params()['cluster']['buffer_m']} m:n etäisyydellä; ryhmä ≥ "
+                          f"{p['l1b_min_m2']} m² kerrosalaa tai maisemaa muuttava toimenpide. Takautuvassa testissä lupa "
+                          f"oletetaan tunnetuksi Ryhdin muokkausaikaleimasta (myöhäisin mahdollinen)."),
+        })
+    return out
+
+
 def _qualifies(row, p: dict) -> bool:
     """Maankäyttömuodon muutos >= l1_luc_min_ha, muu (tavallinen metsätalous) vain >= l1_min_ha.
     Tavallisen metsätalouden hakkuut eivät ole kohde (PLAN, rajaus), mutta hyvin suuri hakkuu
@@ -527,9 +633,11 @@ def run(area_name: str, asof: str | None = None) -> list[dict]:
     projects = projects_for(area)
     decl = declarations(area)
     today = asof or str(date.today())
+    perm = permits(area)
     if asof:
         known = decl.saapui + pd.Timedelta(days=p["publish_lag_days"])
         decl = decl[known <= pd.Timestamp(asof, tz="UTC")]
+        perm = perm[perm.tunnettu <= pd.Timestamp(asof, tz="UTC")]
     l4 = level4(area, decl, projects, p, today)
     # Kun havaittu muutos on jo tasolla 4, "ensimmäiset merkit" eivät ole enää uutinen
     l2 = [] if any(a["pinta_alan_lahde"] == "havaittu" for a in l4) else level2(area, decl, projects, p, today)
@@ -541,7 +649,11 @@ def run(area_name: str, asof: str | None = None) -> list[dict]:
         if a["prioriteetti"] == "seuranta" and any(shape(a["geometria"]).intersects(shape(x["geometria"])) for x in lb):
             a["prioriteetti"] = "korkea"
             a["korotukset"] = a["korotukset"] + ["pysyva_muutos"]
-    alerts = level1(area, decl, projects, p, today) + l2 + l4 + lb
+    # Havaitun muutoksen yhteydessä kerrotaan, onko vyöhykkeellä rakentamislupia
+    note = permit_note(perm, project_zone(area, decl, projects, p, today), p)
+    for a in l2 + lb + [x for x in l4 if x["pinta_alan_lahde"] == "havaittu"]:
+        a["kuvaus"] += note
+    alerts = level1(area, decl, projects, p, today) + level1b(area, perm, decl, projects, p, today) + l2 + l4 + lb
     alerts.sort(key=lambda a: (a["prioriteetti"] == "seuranta", -a["taso"], a["tapahtuma_pvm"]))
 
     if asof is None:

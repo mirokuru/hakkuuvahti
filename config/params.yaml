@@ -78,6 +78,11 @@ alerts:
   l1_luc_min_ha: 5                # maankäyttömuodon muutos vähintään (pienet = tontit, tiet)
   l1_min_ha: 50                   # muu ilmoitus (esim. uudistushakkuu) vain, jos vähintään näin suuri
   l1_from: 2025-01-01             # vanhemmista ilmoituksista ei hälytetä
+  # Taso 1 (lupasignaali): Ryhdin rakentamisluvat hankevyöhykkeellä (avoin_rakennusluokitus, Rakentamistoimenpide)
+  l1b_classes: ["02"]             # toimisto-, tuotanto-, yhdyskuntatekniikan tai muut rakennukset
+  l1b_actions: ["01", "02"]       # uusi rakennus, laajentaminen
+  l1b_any_actions: ["08"]         # maisemaa muuttava toimenpide: mikä tahansa luokka
+  l1b_min_m2: 1000                # ryhmän kerrosala vähintään
   # Taso 4: YVA-kynnys (YVA-laki 252/2017 liite 1 kohta 2 f: > 200 ha)
   l4_approach_ha: 150
   l4_threshold_ha: 200
