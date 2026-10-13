@@ -403,6 +403,18 @@ Kalibrointi testialueilla:
    10 m pikselien reunavaikutus ja onko mukana lievempiä muutoksia (harvennus, ajourat). Validoidaan ortokuvaa vasten.
 5. Muhoksella ja Kajaanissa on julkisesti sama kysymys kuin työkalun tasoissa 4 ja B: onko kyse yhtenäisestä
    alueesta, ja onko muutos pysyvä. Näistä kahdesta tulee hyvä kuvaus käyttäjille ("miten luet hälytyksen").
+6. **Lupatiedot hälytyksen tueksi (2026-10-13).** Työkalu ei voi päätellä, puuttuuko lupa. Se voi kuitenkin kertoa,
+   mitä avoimista lähteistä löytyy, ja ehdottaa, mitä kunnalta kysytään. Lähteet tärkeysjärjestyksessä:
+   - **MML:n maastotietokanta, rakennukset** (avoin, sama MML-avain): uusi rakennus laikussa vahvistaa tason B.
+     Ennen muutosta olemassa olevat rakennukset ja kentät rajataan pois (ks. Muhoksen ja Vaalan väärät B-hälytykset).
+   - **YVA-hankkeet** (ymparisto.fi): menettelyn vaihe automaattisesti rekisterin vaiheen rinnalle.
+   - **Energiaviraston hankeluvat** (≥ 110 kV voimajohdot): kertovat sähköasemista ja johtokäytävistä.
+   - **Ryhti:** kaavat (kuntien velvollisuus vasta 2029) ja rakentamisluvat. Selvitettävä, mitä on avoimesti saatavilla.
+   - **Kuntien julkipanot ja kuulutukset** (rakentamis-, maisematyö- ja poikkeamisluvat) sekä LVV:n ympäristöluvat:
+     muodot vaihtelevat, myöhemmin.
+   - Lupavaatimukset riippuvat myös kunnan rakennusjärjestyksestä (RakL 42 § 2 mom.). Sähköaseman ulkokenttä tai
+     muuntamo ei välttämättä tarvitse rakentamislupaa, mutta rakennukset tarvitsevat, ja kaavan vastainen sijainti
+     edellyttää poikkeamislupaa.
 
 ---
 
