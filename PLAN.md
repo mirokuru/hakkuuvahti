@@ -401,6 +401,18 @@ Kalibrointi testialueilla:
    Tarkistus 2026-10-13: puskurin poisto ei selitä eroa. Ilmoitusalueiden sisältä (puskuri 0 m) löytyy Muhos 451 ha
    (ilmoitettu yhteensä 541 ha) ja Kajaani 223 ha (ilmoitettu 306 ha). Selvitettävä: julkisten lukujen ajankohta,
    10 m pikselien reunavaikutus ja onko mukana lievempiä muutoksia (harvennus, ajourat). Validoidaan ortokuvaa vasten.
+   **Ratkaistu 2026-10-13: taso 4 ilmoittaa havaitun alan vaihteluvälinä** (`observed_range`, `pinta_ala_vali_ha`):
+   - **Yläraja:** vahvistettu muutos ilmoitusalueilla + 400 m (kuten ennen).
+   - **Alaraja:** vahvistettu muutos ilmoitusalueiden sisällä, rajattuna pikseleihin, jotka ovat puuttomia viimeisimmässä
+     selkeässä lumettomassa kuvassa. Puuton tarkoittaa, että NDVI on alle muuttumattoman metsän 10. persentiilin samana päivänä.
+   - Otsikko on "Ylittää" vain, jos alaraja on ≥ 200 ha. Jos vain yläraja ylittää, otsikko on "Saattaa ylittää" (korotus
+     `saattaa_ylittaa_200ha` ja oma tunniste).
+   - Erot selittyvät suurelta osin ajoituksella: Muhoksella vahvistettua oli 1.7.2026 mennessä 335 ha (julkisuudessa noin 330 ha),
+     ja raivaus jatkui sen jälkeen. Kajaanissa 199 ha vahvistui vasta 1.9. mennessä.
+   - Nyt: Kajaani **190–248 ha → "saattaa ylittää"** (Yle: hieman alle 200 ha), Muhos **406–544 ha → "ylittää"**.
+     Takautuvasti Muhoksen "ylittää" siirtyy 17.6. → 24.6., ja Kajaanin "saattaa ylittää" on 2.9.2026.
+   - Alarajan kuvapäivä kerrotaan hälytyksessä. Talvella alaraja perustuu viimeiseen lumettomaan kuvaan (enintään 8 kk),
+     joten se on silloin varovaisempi.
 5. Muhoksella ja Kajaanissa on julkisesti sama kysymys kuin työkalun tasoissa 4 ja B: onko kyse yhtenäisestä
    alueesta, ja onko muutos pysyvä. Näistä kahdesta tulee hyvä kuvaus käyttäjille ("miten luet hälytyksen").
 6. **Lupatiedot hälytyksen tueksi (2026-10-13).** Työkalu ei voi päätellä, puuttuuko lupa. Se voi kuitenkin kertoa,

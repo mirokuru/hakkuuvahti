@@ -86,3 +86,44 @@ def assess(area_name: str, mask: np.ndarray, changed_day: np.ndarray, asof) -> d
                     "syy": "paljas" if bare >= b["bare_share"] else "ei_palautumista", "alku": start}
         prev = med
     return None
+
+
+@lru_cache(maxsize=4)
+def _month(area_name: str, month: str):
+    """(ajat, NDVI, lumi) yhden kuukauden S2-välimuistista, tai None."""
+    import pandas as pd
+
+    from .change import _indices
+
+    f = config.area(area_name).cache_dir / "s2" / f"{month}.nc"
+    if not f.exists():
+        return None
+    with xr.open_dataset(f) as ds:
+        return pd.DatetimeIndex(ds.time.values), _indices(ds)["ndvi"], ds.snow.values.astype(bool)
+
+
+def latest_treeless(area_name: str, mask: np.ndarray, reference: np.ndarray, asof, lookback_months: int = 8,
+                    min_valid: float = 0.9) -> tuple[np.ndarray, object] | None:
+    """Viimeisin selkeä, lumeton S2-kuva asof-päivään mennessä, jossa >= min_valid maskin pikseleistä
+    näkyy. Puuton = NDVI alle muuttumattoman metsän (reference) 10. persentiilin samana päivänä.
+    Palauttaa (puuton-maski, päivä) tai None. Varovainen arvio: myöhemmin raivattu puuttuu."""
+    import pandas as pd
+
+    asof = pd.Timestamp(asof)
+    for k in range(lookback_months + 1):
+        m = (asof - pd.DateOffset(months=k)).strftime("%Y-%m")
+        got = _month(area_name, m)
+        if got is None:
+            continue
+        times, ndvi, snow = got
+        for i in sorted(range(len(times)), key=lambda i: times[i], reverse=True):
+            if times[i] > asof:
+                continue
+            nd = np.where(snow[i], np.nan, ndvi[i])
+            if np.isfinite(nd[mask]).mean() < min_valid or not np.isfinite(nd[reference]).any():
+                continue
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore", RuntimeWarning)
+                p10 = np.nanpercentile(nd[reference], 10)
+                return mask & (nd < p10), times[i]
+    return None

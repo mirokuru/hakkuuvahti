@@ -137,3 +137,15 @@ def test_level1b_on_open_land_is_followup(monkeypatch):
         monkeypatch.setattr(alerts, "_was_forest", lambda *a, f=forest: f)
         (out,) = alerts.level1b(area, perm, decl, [], P, "2026-01-01")
         assert out["prioriteetti"] == prio
+
+
+def test_level4_observed_says_exceeds_only_when_lower_bound_exceeds(monkeypatch):
+    luc = _decl([_row("a", 60, [5], box(0, 0, 1000, 600))])
+    area = _Area()
+    area.crs = "EPSG:3067"
+    cases = [((210, 250), "Ylittää"), ((190, 250), "Saattaa ylittää"), ((120, 160), "Lähestyy"), ((None, 230), "Saattaa ylittää")]
+    for (lo, hi), word in cases:
+        monkeypatch.setattr(alerts, "observed_range", lambda *a, lo=lo, hi=hi: (lo, hi, pd.Timestamp("2026-10-01")))
+        obs = [x for x in alerts._level4_group(area, luc, [], P, "2026-10-12", 400, luc.crs)
+               if x["pinta_alan_lahde"] == "havaittu"]
+        assert obs[0]["otsikko"].startswith(word), (lo, hi, obs[0]["otsikko"])

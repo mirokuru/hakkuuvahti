@@ -316,6 +316,32 @@ def observed_ha(area, geom, asof) -> float | None:
     return None if m is None else float(m.sum() * _px_ha())
 
 
+def observed_range(area, union, asof, p) -> tuple[float | None, float | None, object]:
+    """Havaitun muutoksen vaihteluväli (PLAN §11, Ylen luvut): yläraja = vahvistettu ilmoitusalueilla
+    + observed_buffer_m; alaraja = vahvistettu ilmoitusalueiden sisällä (ei puskuria) JA puuton
+    viimeisimmässä selkeässä kuvassa. Palauttaa (alaraja, yläraja, alarajan kuvapäivä)."""
+    from rasterio import features
+
+    from . import pysyvyys
+    from .change import read_band
+
+    hi = observed_ha(area, union.buffer(p["observed_buffer_m"]), asof)
+    if hi is None:
+        return None, None, None
+    start = pd.Timestamp(asof) - pd.DateOffset(months=p["window_months"])
+    m = confirmed(area, "vahvistus_pvm", union, start, asof)
+    conf, tr = read_band(area.out_dir / "muutos.tif", "vahvistus_pvm")
+    forest, _ = read_band(area.out_dir / "muutos.tif", "metsa")
+    inside = features.rasterize([(union.buffer(p["observed_buffer_m"]), 1)], out_shape=conf.shape,
+                                transform=tr).astype(bool)
+    reference = (forest > 0) & ~np.isfinite(conf) & ~inside
+    got = pysyvyys.latest_treeless(area.name, m, reference, asof) if m.any() else None
+    if got is None:
+        return None, hi, None
+    treeless, day = got
+    return min(float(treeless.sum() * _px_ha()), hi), hi, day
+
+
 def project_zone(area, decl, projects, p, asof=None):
     """Hankevyöhyke: maankäyttömuodon muutosta koskevat ilmoitusryhmät + puskuri ja rekisterin
     sijainti (ympyrä, jonka ala vastaa hankkeen pinta-alaa, + marginaali). Herkkä tunnistus
@@ -595,13 +621,17 @@ def _level4_group(area, luc, projects, p, asof, buf, crs) -> list[dict]:
         return []
     # Ryhmän pysyvä tunniste: varhaisin ryhmän ilmoitus
     anchor = luc.sort_values("saapui").FORESTUSEDECLARATIONNUMBER.iloc[0]
-    obs = observed_ha(area, union.buffer(p["observed_buffer_m"]), asof)
+    lo, hi, lo_day = observed_range(area, union, asof, p)
 
     out = []
-    for lahde, ha in (("ilmoitettu", decl_ha), ("havaittu", obs)):
+    for lahde, ha in (("ilmoitettu", decl_ha), ("havaittu", hi)):
         if ha is None or ha < p["l4_approach_ha"]:
             continue
-        ylittaa = ha >= p["l4_threshold_ha"]
+        # Havaitusta "ylittää" vain, jos varovainen alaraja ylittää; muuten "saattaa ylittää"
+        ylittaa = (lo if lahde == "havaittu" else ha) is not None and (lo if lahde == "havaittu" else ha) >= p["l4_threshold_ha"]
+        saattaa = lahde == "havaittu" and not ylittaa and ha >= p["l4_threshold_ha"]
+        ala_txt = (f"{_fmt_ha(lo)}–{_fmt_ha(ha)}" if lahde == "havaittu" and lo is not None and lo < ha
+                   else _fmt_ha(ha))
         hanke = projects[0]["nimi"] if projects else area.name
         vaihe = f" Hankkeen vaihe datakeskusrekisterissä: {projects[0]['vaihe_teksti']}." if projects else ""
         if lahde == "ilmoitettu":
@@ -610,15 +640,20 @@ def _level4_group(area, luc, projects, p, asof, buf, crs) -> list[dict]:
                      f"maankäyttömuodon muutos, yhteensä noin {_fmt_ha(ha)} ha ({len(luc)} ilmoitusta, päällekkäisyydet "
                      f"poistettu). Ilmoitukset ovat aikomuksia.")
         else:
-            perus = (f"Sentinel-2-aikasarjassa on havaittu ja vahvistettu metsänpeitteen muutos noin {_fmt_ha(ha)} ha:n "
-                     f"alalla näiden maankäyttömuodon muutosta koskevien ilmoitusten alueella (+{p['observed_buffer_m']} m) "
-                     f"{p['window_months']} kuukauden aikana.")
+            perus = (f"Sentinel-2-aikasarjassa on havaittu ja vahvistettu metsänpeitteen muutos noin {ala_txt} ha:n "
+                     f"alalla näiden maankäyttömuodon muutosta koskevien ilmoitusten alueella {p['window_months']} "
+                     f"kuukauden aikana. Yläraja sisältää {p['observed_buffer_m']} m:n vyöhykkeen ilmoitusalueiden "
+                     f"ympärillä; alaraja vain ilmoitusalueiden sisältä ne pikselit, jotka ovat puuttomia "
+                     + (f"viimeisimmässä selkeässä kuvassa ({_fmt_d(lo_day)})." if lo_day is not None else
+                        "viimeisimmässä selkeässä kuvassa (sellaista ei ollut, joten alaraja puuttuu).")
+                     + " Pikselikoko on 10 m, joten reunoilla on epätarkkuutta.")
         out.append({
             # Erillinen tunniste lähestymiselle ja ylitykselle: kummankin ensimmäinen havaintopäivä säilyy
-            "id": f"{area.name}:4:{lahde}:{anchor}:{p['l4_threshold_ha'] if ylittaa else p['l4_approach_ha']}",
+            "id": f"{area.name}:4:{lahde}:{anchor}:"
+                  f"{p['l4_threshold_ha'] if ylittaa else str(p['l4_threshold_ha']) + 'm' if saattaa else p['l4_approach_ha']}",
             "alue": area.name, "taso": 4, "tyyppi": "yva_kynnys",
-            "otsikko": (f"{'Ylittää' if ylittaa else 'Lähestyy'} 200 ha:n YVA-kynnyksen: "
-                        f"{_fmt_ha(ha)} ha {lahde} ({hanke})"),
+            "otsikko": (f"{'Ylittää' if ylittaa else 'Saattaa ylittää' if saattaa else 'Lähestyy'} 200 ha:n "
+                        f"YVA-kynnyksen: {ala_txt} ha {lahde} ({hanke})"),
             "kuvaus": (f"{perus}{vaihe} YVA-lain (252/2017) liitteen 1 kohdan 2 f mukaan arviointimenettelyä "
                        f"sovelletaan, kun yli 200 ha:n yhtenäiseksi katsottavan alueen metsä-, suo- tai "
                        f"kosteikkoluonto muutetaan pysyväisluonteisesti. Yhtenäisyyden arvioi viranomainen."),
@@ -626,7 +661,10 @@ def _level4_group(area, luc, projects, p, asof, buf, crs) -> list[dict]:
                            "Mahdollinen yleisöilmoitus: Lupa- ja valvontavirasto."),
             "tapahtuma_pvm": str(pd.Timestamp(asof).date()) if lahde == "havaittu" else str(luc.saapui.max().date()),
             "pinta_ala_ha": round(float(ha), 1), "pinta_alan_lahde": lahde,
-            "korotukset": _escalations(projects, p) + (["ylittaa_200ha"] if ylittaa else []),
+            "pinta_ala_vali_ha": ([round(lo, 1) if lo is not None else None, round(float(ha), 1)]
+                                  if lahde == "havaittu" else None),
+            "korotukset": _escalations(projects, p) + (["ylittaa_200ha"] if ylittaa else [])
+                          + (["saattaa_ylittaa_200ha"] if saattaa else []),
             "prioriteetti": "korkea",
             "hanke": projects, "geometria": _wgs(union, crs),
             "todisteet": [{"lahde": "Suomen metsäkeskus, metsänkäyttöilmoitukset (CC BY 4.0)",
