@@ -560,6 +560,17 @@ signaali yhdistetään muuhun tietoon (yhtiön toimiala, kunnan kaavoitusaloite)
 - Avoimia asioita: sivulta puuttuvat vanhentuneiden hälytysten poisto (hälytys, joka ei enää ole voimassa, jää näkyviin) ja kuvat
   (Sentinel-2-rajaukset assets-kyvyllä).
 
+### Muutos keskeytyskehotuksen jälkeen (2026-10-13)
+- `hakkuuvahti keskeytys <alue>` (`keskeytys.py`); kehotukset kirjataan käsin `config/keskeytykset.yaml`:iin
+  (LVV 6.10.2026, Muhos ja Kajaani, määräaika 23.10.). Mukana kohde.jsonissa ja tilanteena `muutos_keskeytyksen_jalkeen`.
+- S2: viimeisin selkeä kuva ennen vs. jokainen kuva jälkeen; NDVI-lasku vuodenaikakorjattuna, kontrollimetsä
+  (> 1 km vyöhykkeestä) skaalattuna. Luotettava kuva = näkyvyys ≥ 95 % ja kontrollissa < 5 ha.
+- S1: VH-mediaani ratakohtaisesti 24 pv ennen vs. jälkeen, vuodenaikakorjattuna. Kalibrointi Muhoksella:
+  6/2026 kahden viikon jaksot 7–17 ha (kontrolli ≤ 1), viisi raivauksetonta jaksoa ≤ 2 ha. Tutka näkee vain
+  5–13 % raivatusta alasta. **Herkkyystesti** aiemmalla varmistetulla raivauksella: Muhos 11 % (riittää),
+  Kajaani 1 % (ei riitä; kesän raivaukset eivät näy VH:ssa).
+- Tulos 13.10.: Muhos *ei näkyvää muutosta* (S2 11.10. 0 ha, S1 0 ha); Kajaani *epävarma* (11.10. utuinen).
+
 ### Viestipohjien lakiviitteet (tarkistettu 2026-10-13, Finlexin avoin data)
 - **YVA-laki (252/2017)** 25 §: lupaa hankkeen toteuttamiseen ei saa myöntää ennen arviointiselostusta ja perusteltua
   päätelmää. 35 §: jos toteuttaminen ei edellytä lupaa ja siihen ryhdytään ennen arviointia, toteuttaminen voidaan

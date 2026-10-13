@@ -242,7 +242,8 @@ def assess(area_name: str, zone_geom=None, until: str | None = None) -> list[dic
             kuvat["keskeytys_ennen"] = {"tiedosto": _jpeg(area, dr, b, "keskeytys_ennen.jpg"),
                                         "kuvaus": f"{tr_.day}.{tr_.month}.{tr_.year} (ennen keskeytystä)"}
             kuvat["keskeytys_jalkeen"] = {"tiedosto": _jpeg(area, dl, b, "keskeytys_jalkeen.jpg"),
-                                          "kuvaus": f"{tl.day}.{tl.month}.{tl.year} (uusin selkeä kuva)"}
+                                          "kuvaus": f"{tl.day}.{tl.month}.{tl.year} (uusin kuva keskeytyksen jälkeen"
+                                                     + ("; mustat alueet ovat pilviä tai niiden varjoja)" if s2["kuvat"][-1]["peitto"] < 0.99 else ")")}
         s2 = {a: v for a, v in s2.items() if not a.startswith("_")}
         if s2["muutosta"] or s1["muutosta"]:
             tila = "muutosta"
