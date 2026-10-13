@@ -473,7 +473,7 @@ function card(id, a, inSite) {
       el("div", { class: "links" },
         inSite ? null : el("a", { href: siteHash(a.alue), text: "Avaa kohde" }),
         kp ? el("a", { href: kp, target: "_blank", rel: "noopener", text: "Näytä kartalla (MML Karttapaikka)" }) : null,
-        ev.some(t => (t.lahde || "").includes("metsäkeskus")) ? el("a", { href: "https://www.metsaan.fi/karttapalvelu", target: "_blank", rel: "noopener", text: "Metsäkeskuksen karttapalvelu" }) : null),
+        ev.some(t => (t.lahde || "").includes("metsäkeskus")) ? el("a", { href: "https://www.metsakeskus.fi/fi/avoin-metsa-ja-luontotieto/aineistot-paikkatieto-ohjelmille/paikkatietoaineistot", target: "_blank", rel: "noopener", text: "Metsänkäyttöilmoitukset (Metsäkeskuksen avoin aineisto)" }) : null),
       el("details", {}, el("summary", { text: `Todisteet (${ev.length}) ja menetelmä` }), evList, el("p", { class: "method", text: a.menetelma }))),
     el("div", { class: "thumb" }, thumb(a.geometria), el("small", { text: "rajaus" })),
     statusBox(id));

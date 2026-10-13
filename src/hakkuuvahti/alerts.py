@@ -27,7 +27,7 @@ PURPOSE = {1: "kasvatushakkuu", 2: "uudistushakkuu", 3: "erikoishakkuu", 4: "eri
 PHASE = {"esiselvitys": "esiselvitys", "kaavoitus": "kaavoitus", "yva_vireilla": "YVA vireillä",
          "yva_paattynyt": "YVA päättynyt", "lupamenettely": "lupamenettely", "rakenteilla": "rakenteilla",
          "toiminnassa": "toiminnassa", "peruttu": "peruttu"}
-METSAKESKUS_KARTTA = "https://www.metsaan.fi/karttapalvelu"  # Metsäkeskuksen avoin karttapalvelu
+METSAKESKUS_KARTTA = "https://www.metsakeskus.fi/fi/avoin-metsa-ja-luontotieto/aineistot-paikkatieto-ohjelmille/paikkatietoaineistot"  # Metsäkeskuksen avoimet paikkatietoaineistot (metsaan.fi/karttapalvelu poistui)
 
 
 # ---------------------------------------------------------------- lähtötiedot
