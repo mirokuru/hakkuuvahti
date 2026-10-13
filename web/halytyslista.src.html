@@ -1,0 +1,802 @@
+<title>Hakkuuvahdin hälytykset</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Archivo+Narrow:wght@500;600;700&family=Source+Sans+3:wght@400;600&family=IBM+Plex+Mono:wght@400;500&display=swap">
+<style>
+/* Layout: listanäkymä = tarttuva sivupalkki (yhteenveto, kartta, suodattimet) + hälytyskortit;
+   kohdenäkymä = yksi lukupalsta kuten Muhoksen aikajanassa, kaaviot omissa vierityskehyksissään.
+   Maastokartan sävyt: harmaanvihreä paperi, kuusenvihreä muste, ruoste korkealle prioriteetille. */
+:root {
+  --paper: #f3f5f2;
+  --sheet: #fbfcfa;
+  --ink: #1b2420;
+  --ink-2: #48544d;
+  --muted: #5f6b65;
+  --line: #d5dbd5;
+  --axis: #c2cbc3;
+  --accent: #2c5a46;
+  --accent-soft: #e2ece6;
+  --land: #e4e9e3;
+  --high: #a8401c;
+  --high-soft: #f6e4dc;
+  --follow: #7d6a1c;
+  --follow-soft: #f1ecd6;
+  --s1: #2a78d6; --s2: #eb6834; --s3: #1baf7a;
+  --focus: #1f6fd1;
+  --f-display: "Archivo Narrow", "Arial Narrow", "Roboto Condensed", sans-serif;
+  --f-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --f-data: "IBM Plex Mono", ui-monospace, "SFMono-Regular", Menlo, monospace;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --paper: #121815; --sheet: #18201c; --ink: #e3e9e5; --ink-2: #b4beb7; --muted: #9aa69f; --line: #2c3631; --axis: #3b463f;
+    --accent: #86bfa2; --accent-soft: #1f2e27; --land: #1f2924;
+    --high: #f08a64; --high-soft: #3a221a; --follow: #d8c066; --follow-soft: #2f2a17;
+    --s1: #3987e5; --s2: #d95926; --s3: #199e70; --focus: #7ab4ff;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"] {
+  --paper: #121815; --sheet: #18201c; --ink: #e3e9e5; --ink-2: #b4beb7; --muted: #9aa69f; --line: #2c3631; --axis: #3b463f;
+  --accent: #86bfa2; --accent-soft: #1f2e27; --land: #1f2924;
+  --high: #f08a64; --high-soft: #3a221a; --follow: #d8c066; --follow-soft: #2f2a17;
+  --s1: #3987e5; --s2: #d95926; --s3: #199e70; --focus: #7ab4ff;
+  color-scheme: dark;
+}
+* { box-sizing: border-box; }
+body { background: var(--paper); color: var(--ink); font-family: var(--f-body); font-size: 16px; line-height: 1.5; }
+.wrap { max-width: 1240px; margin: 0 auto; padding-inline: 20px; padding-block: 28px 64px; }
+a { color: var(--accent); text-underline-offset: 2px; }
+:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+h1, h2, h3 { font-family: var(--f-display); text-wrap: balance; margin: 0; line-height: 1.15; }
+p { margin: 0; }
+.eyebrow { font-family: var(--f-data); font-size: 12px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+
+header.top { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: 12px 24px; padding-bottom: 20px; border-bottom: 1px solid var(--line); }
+header.top h1 { font-size: clamp(30px, 4vw, 42px); font-weight: 700; letter-spacing: -.01em; }
+header.top p { margin-top: 6px; color: var(--muted); max-width: 62ch; }
+.updated { font-family: var(--f-data); font-size: 13px; color: var(--muted); }
+
+.layout { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 28px; margin-top: 24px; align-items: start; }
+@media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } }
+aside.side { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); display: grid; gap: 16px;
+  max-height: calc(100vh - 24px); overflow-y: auto; overscroll-behavior: contain; padding-right: 2px; }
+@media (max-width: 860px) { aside.side { position: static; max-height: none; overflow: visible; } }
+
+.counts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1px; background: var(--line); border: 1px solid var(--line); border-radius: 6px; overflow: hidden; }
+.counts div { background: var(--sheet); padding: 8px 12px; }
+.counts b { display: block; font-family: var(--f-display); font-size: 24px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.counts span { font-size: 13px; color: var(--muted); }
+
+.map { background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; padding: 8px; margin: 0; }
+.map svg { width: 100%; height: auto; display: block; max-height: 42vh; }
+@media (max-width: 860px) { .map svg { max-height: 60vh; } }
+.map .land { fill: var(--land); stroke: var(--axis); stroke-width: 1.5; }
+.map .dot { cursor: pointer; stroke: var(--sheet); stroke-width: 2; }
+.map .dot.high { fill: var(--high); }
+.map .dot.follow { fill: var(--follow); }
+.map .dot:hover, .map .dot:focus { stroke: var(--ink); stroke-width: 3; outline: none; }
+.map figcaption { font-size: 13px; color: var(--muted); margin-top: 6px; }
+
+.filters { display: grid; gap: 10px; }
+.filters .fl { font-size: 13px; color: var(--muted); display: block; margin-bottom: 4px; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg button { font: inherit; font-size: 14px; border: 1px solid var(--line); background: var(--sheet); color: var(--ink); border-radius: 999px; padding: 3px 11px; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: var(--sheet); }
+input[type="search"], select, textarea { font: inherit; font-size: 15px; color: var(--ink); background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; width: 100%; }
+
+main.list { display: grid; gap: 16px; min-width: 0; }
+.listhead { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: baseline; gap: 8px; }
+.listhead h2 { font-size: 22px; font-weight: 600; }
+.empty { background: var(--sheet); border: 1px dashed var(--line); border-radius: 6px; padding: 28px; color: var(--muted); }
+.cards { display: grid; gap: 16px; }
+
+article.alert { background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; padding: 18px 20px; display: grid; grid-template-columns: minmax(0, 1fr) 112px; gap: 14px 20px; }
+@media (max-width: 520px) { article.alert { grid-template-columns: minmax(0, 1fr); } .thumb { order: -1; width: 96px; } }
+.a-main { min-width: 0; display: grid; gap: 8px; }
+.a-top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; }
+.prio { font-family: var(--f-data); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; }
+.prio.high { background: var(--high-soft); color: var(--high); }
+.prio.follow { background: var(--follow-soft); color: var(--follow); }
+.a-title { font-size: 21px; font-weight: 600; }
+.meta { display: flex; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--muted); }
+.meta b { color: var(--ink); font-weight: 600; }
+.meta a { font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; }
+.chip { font-size: 13px; padding: 1px 8px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); border: 0; font-family: inherit; }
+button.chip { cursor: pointer; }
+.area { font-family: var(--f-data); font-size: 14px; }
+.thumb { width: 112px; }
+.thumb svg { width: 100%; height: auto; display: block; color: var(--muted); }
+.shape { fill: var(--accent-soft); stroke: var(--accent); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.scale { stroke: var(--muted); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.thumb small { display: block; font-family: var(--f-data); font-size: 11px; color: var(--muted); text-align: center; }
+.a-text { max-width: 72ch; }
+.next { max-width: 72ch; padding-left: 12px; border-left: 2px solid var(--line); }
+.next b { font-weight: 600; }
+details { border-top: 1px solid var(--line); padding-top: 8px; }
+details summary { cursor: pointer; font-size: 14px; color: var(--accent); font-weight: 600; }
+.ev { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; }
+.ev li { display: grid; grid-template-columns: minmax(0, 1fr); }
+.ev .src { color: var(--muted); font-size: 13px; }
+.method { font-size: 14px; color: var(--muted); max-width: 72ch; margin-top: 8px; }
+.links { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 14px; }
+.status { grid-column: 1 / -1; display: grid; grid-template-columns: 180px minmax(0, 1fr) auto; gap: 8px; align-items: start; background: var(--paper); border-radius: 6px; padding: 10px; }
+@media (max-width: 640px) { .status { grid-template-columns: minmax(0, 1fr); } }
+.status textarea { min-height: 38px; resize: vertical; }
+.btn { font: inherit; font-size: 14px; font-weight: 600; background: var(--accent); color: var(--sheet); border: 0; border-radius: 6px; padding: 8px 14px; cursor: pointer; }
+.btn:disabled { opacity: .5; cursor: default; }
+.status .who { grid-column: 1 / -1; font-size: 13px; color: var(--muted); }
+
+/* ---------------- kohdenäkymä */
+.site { display: grid; gap: 44px; margin-top: 20px; }
+.col { max-width: 46rem; display: grid; gap: 12px; }
+.back { font-size: 15px; font-weight: 600; }
+.site h1 { font-size: clamp(30px, 4.6vw, 46px); font-weight: 700; letter-spacing: -.01em; }
+.site h2 { font-size: 24px; font-weight: 600; }
+.lead { font-size: 19px; color: var(--ink-2); }
+.small { font-size: 15px; color: var(--ink-2); }
+.keys { display: grid; grid-template-columns: repeat(auto-fit, minmax(12rem, 1fr)); border-top: 1px solid var(--line); border-bottom: 1px solid var(--line); }
+.key { padding: 16px 18px 16px 0; display: grid; gap: 4px; align-content: start; min-width: 0; }
+.key + .key { padding-left: 18px; border-left: 1px solid var(--line); }
+.key .v { font: 600 28px/1.1 var(--f-display); font-variant-numeric: tabular-nums; }
+.key .l { font-size: 14px; color: var(--ink-2); }
+@media (max-width: 760px) { .key + .key { border-left: 0; padding-left: 0; border-top: 1px solid var(--line); } }
+.frame { background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; padding: 18px; display: grid; gap: 12px; min-width: 0; }
+.scroll { overflow-x: auto; }
+.legend { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 14px; color: var(--ink-2); }
+.legend span { display: inline-flex; align-items: center; gap: 8px; }
+.key-line { width: 18px; height: 2px; border-radius: 1px; display: inline-block; }
+.key-dot { width: 10px; height: 10px; border-radius: 50%; display: inline-block; }
+.key-dia { width: 10px; height: 10px; transform: rotate(45deg); display: inline-block; }
+svg text { font-family: var(--f-body); }
+.tick { font: 12px var(--f-data); fill: var(--muted); }
+.lane-label { font: 600 12px var(--f-body); fill: var(--ink-2); letter-spacing: .04em; text-transform: uppercase; }
+.ev-label { font-size: 12.5px; fill: var(--ink); }
+.ev-sub { font: 11px var(--f-data); fill: var(--muted); }
+.hit { fill: transparent; }
+.tl-ev:hover .mark, .tl-ev:focus .mark { stroke: var(--ink); stroke-width: 2; }
+.tl-ev:focus { outline: none; }
+.tip { position: fixed; z-index: 10; pointer-events: none; background: var(--sheet); color: var(--ink); border: 1px solid var(--axis); border-radius: 6px; padding: 10px 12px; font-size: 14px; line-height: 1.4; max-width: 19rem; box-shadow: 0 4px 16px rgba(0,0,0,.14); }
+.tip .t-date { font: 500 12px var(--f-data); color: var(--muted); }
+.tip .t-val { font-weight: 600; }
+.tip .row { display: flex; align-items: center; gap: 8px; }
+.pics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+@media (max-width: 640px) { .pics { grid-template-columns: minmax(0, 1fr); } }
+figure.pic { margin: 0; display: grid; gap: 6px; min-width: 0; }
+figure.pic img { width: 100%; height: auto; display: block; border-radius: 4px; border: 1px solid var(--line); background: var(--land); }
+figure.pic .ph { aspect-ratio: 4 / 3; border-radius: 4px; border: 1px dashed var(--line); display: grid; place-items: center; color: var(--muted); font-size: 14px; max-width: 100%; }
+figcaption { font-size: 14px; color: var(--ink-2); }
+.outline svg { width: 100%; height: auto; max-height: 520px; display: block; color: var(--muted); }
+.outline .zone { fill: none; stroke: var(--muted); stroke-width: 1.5; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.outline .g-paper { fill: color-mix(in srgb, var(--s1) 18%, transparent); stroke: var(--s1); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.outline .g-sat { fill: color-mix(in srgb, var(--s2) 28%, transparent); stroke: var(--s2); stroke-width: 1.5; vector-effect: non-scaling-stroke; }
+.outline .g-permit { fill: var(--ink); }
+table.data { border-collapse: collapse; width: 100%; font-size: 14px; }
+table.data th, table.data td { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); }
+table.data th { font: 500 12px var(--f-data); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
+table.data td.num { font-family: var(--f-data); font-variant-numeric: tabular-nums; }
+
+section.guide { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 24px; display: grid; gap: 16px; }
+section.guide h2 { font-size: 26px; font-weight: 600; }
+.guide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px 28px; }
+.guide-grid h3 { font-size: 18px; font-weight: 600; margin-bottom: 4px; }
+.guide-grid p { max-width: 60ch; }
+.levels { overflow-x: auto; }
+.levels table { border-collapse: collapse; width: 100%; min-width: 560px; font-size: 15px; }
+.levels th, .levels td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+.levels th { font-family: var(--f-data); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 500; }
+.sources { font-size: 14px; color: var(--muted); max-width: 90ch; }
+@media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
+</style>
+
+<div class="wrap">
+  <header class="top">
+    <div>
+      <div class="eyebrow">Hakkuuvahti · datakeskushankkeet</div>
+      <h1>Hakkuuvahdin hälytykset</h1>
+      <p>Vihjeitä metsän raivauksesta ja rakentamisaikeista datakeskushankkeiden alueilla. Jokainen hälytys on syy selvittää asiaa lisää. Laillisuuden arvioi viranomainen.</p>
+    </div>
+    <div class="updated" id="updated">Ladataan hälytyksiä…</div>
+  </header>
+
+  <div class="layout" id="listview">
+    <aside class="side">
+      <div class="counts" id="counts" aria-live="polite">
+        <div><b>–</b><span>korkea prioriteetti</span></div>
+        <div><b>–</b><span>seurannassa</span></div>
+        <div><b>–</b><span>aluetta</span></div>
+        <div><b>–</b><span>uutta, tarkistamatta</span></div>
+      </div>
+      <figure class="map">
+        <svg id="map" viewBox="0 0 600 1220" role="img" aria-label="Suomen kartta, jossa hälytysalueet pisteinä"></svg>
+        <figcaption>Pisteen väri kertoo alueen vakavimman hälytyksen prioriteetin. Napauta pistettä avataksesi kohteen.</figcaption>
+      </figure>
+      <div class="filters">
+        <div><label class="fl" for="q">Hae aluetta tai hanketta</label><input type="search" id="q" placeholder="esim. Kajaani"></div>
+        <div><span class="fl">Prioriteetti</span><div class="seg" id="f-prio"></div></div>
+        <div><span class="fl">Hälytystaso</span><div class="seg" id="f-level"></div></div>
+        <div><span class="fl">Käsittely</span><div class="seg" id="f-state"></div></div>
+      </div>
+    </aside>
+
+    <main class="list" id="list">
+      <div class="listhead"><h2>Hälytykset</h2><span class="eyebrow" id="listcount"></span></div>
+      <div class="empty" id="empty">Hälytyksiä ladataan sivun tietokannasta. Kun Hakkuuvahti analysoi uuden alueen, sen hälytykset ilmestyvät tähän.</div>
+      <div class="cards" id="cards"></div>
+    </main>
+  </div>
+
+  <div class="site" id="siteview" hidden></div>
+
+  <section class="guide" id="ohje">
+    <div>
+      <div class="eyebrow">Ohje</div>
+      <h2>Miten luet hälytyksen</h2>
+    </div>
+    <div class="levels">
+      <table>
+        <thead><tr><th>Taso</th><th>Mitä se tarkoittaa</th><th>Mistä tieto tulee</th></tr></thead>
+        <tbody>
+          <tr><td><b>1 · Paperisignaali</b></td><td>Hankkeen tarkastelualueelle on tehty metsänkäyttöilmoitus, jonka tarkoitus on maankäyttömuodon muutos, tai poikkeuksellisen suuri hakkuuilmoitus. Ilmoitus on aikomus, ei toteutunut hakkuu.</td><td>Suomen metsäkeskus</td></tr>
+          <tr><td><b>1 · Lupasignaali</b></td><td>Alueelle on kirjattu rakentamislupia (toimisto-, tuotanto- tai muut rakennukset, maisemaa muuttavat toimenpiteet). Lupa kertoo rakentamisaikeesta, ei siitä, onko työ alkanut.</td><td>Ryhti (Syke)</td></tr>
+          <tr><td><b>2 · Ensimmäiset merkit</b></td><td>Satelliittikuvissa näkyy hankkeen vyöhykkeellä alkava metsänpeitteen muutos, vähintään 5 ha. Tunnistus on herkkä, joten kyse voi olla myös tavallisesta metsänhoidosta.</td><td>Sentinel-2 ja Sentinel-1</td></tr>
+          <tr><td><b>4 · YVA-kynnys</b></td><td>Ilmoitettu tai havaittu maankäyttömuodon muutos lähestyy tai ylittää 200 ha:n kynnyksen, jonka ylittyessä YVA-lain mukaan arvioidaan ympäristövaikutukset.</td><td>Metsäkeskus ja satelliitit</td></tr>
+          <tr><td><b>B · Pysyvä muutos</b></td><td>Raivattu alue on yhä paljasta maata tai ei viherry seuraavana kesänä kuten tavallinen avohakkuu.</td><td>Sentinel-2, kesän kuvat</td></tr>
+        </tbody>
+      </table>
+    </div>
+    <div class="guide-grid">
+      <div><h3>Korkea ja seuranta</h3><p>Seurantaan jäävät vihjeet, jotka selittyvät aiemmalla tavallisella hakkuuilmoituksella tai jotka osuvat jo valmiiksi avoimelle maalle. Niitä ei poisteta: jos hankealue jää pysyvästi puuttomaksi, kyse on maankäyttömuodon muutoksesta, ja vihje nousee korkeaksi.</p></div>
+      <div><h3>Pinta-alan vaihteluväli</h3><p>Havaittu pinta-ala näytetään välinä. Alaraja sisältää vain ilmoitusalueiden pikselit, jotka ovat puuttomia uusimmassa selkeässä kuvassa. Yläraja sisältää myös 400 metrin vyöhykkeen ympärillä. "Ylittää 200 ha" sanotaan vain, kun alarajakin ylittää kynnyksen.</p></div>
+      <div><h3>Yhtenäisyys</h3><p>YVA-kynnys koskee yhtenäiseksi katsottavaa aluetta. Työkalu ryhmittelee alle 400 metrin päässä toisistaan olevat kuviot. Lopullisen tulkinnan tekee viranomainen.</p></div>
+      <div><h3>Mitä seuraavaksi</h3><p>Jokaisessa hälytyksessä on ehdotettu jatkotoimi. Lupapäätökset ja metsänkäyttöilmoitukset ovat julkisia, ja niitä voi pyytää kunnalta tai Metsäkeskukselta. Merkitse tarkistamasi hälytys tähän sivulle, jotta muut näkevät tilanteen.</p></div>
+    </div>
+    <p class="sources">Lähteet: Suomen metsäkeskus, metsänkäyttöilmoitukset ja metsämaski (CC BY 4.0) · Syke, Ryhti-tietojärjestelmän rakentamisluvat (CC BY 4.0) · sisältää muokattua Copernicus Sentinel-2- ja Sentinel-1-dataa · Maanmittauslaitos (CC BY 4.0) · Datakeskushankkeiden kansallinen rekisteri (CC BY 4.0) · Suomen ääriviiva: Natural Earth. Työkalu ei hae eikä näytä kiinteistö- tai omistajatietoja.</p>
+  </section>
+</div>
+<div class="tip" id="tip" hidden></div>
+
+<script>
+const SUOMI = __SUOMI__;
+const LEVELS = [
+  { key: "4", label: "4 · YVA-kynnys", test: a => a.taso === 4 },
+  { key: "5", label: "B · Pysyvä", test: a => a.taso === 5 },
+  { key: "2", label: "2 · Ensimmäiset merkit", test: a => a.taso === 2 },
+  { key: "1p", label: "1 · Paperi", test: a => a.taso === 1 && a.tyyppi !== "lupasignaali" },
+  { key: "1l", label: "1 · Lupa", test: a => a.tyyppi === "lupasignaali" },
+];
+const LEVEL_NAME = a => a.taso === 4 ? "Taso 4 · YVA-kynnys" : a.taso === 5 ? "Taso B · Pysyvä muutos"
+  : a.taso === 2 ? "Taso 2 · Ensimmäiset merkit" : a.tyyppi === "lupasignaali" ? "Taso 1 · Lupasignaali" : "Taso 1 · Paperisignaali";
+const SHORT = a => a.taso === 4 ? "Taso 4" : a.taso === 5 ? "Taso B" : a.taso === 2 ? "Taso 2" : a.tyyppi === "lupasignaali" ? "Lupa" : "Taso 1";
+const RANK = a => ({ 4: 0, 5: 1, 2: 2, 1: 3 })[a.taso] ?? 4;
+const TAG = {
+  yva_kesken: "YVA kesken rekisterin mukaan", ylittaa_200ha: "yli 200 ha", saattaa_ylittaa_200ha: "voi ylittää 200 ha",
+  maankayttomuodon_muutos: "maankäyttömuodon muutos", hankkeen_sijainnilla: "hankkeen sijainnilla",
+  hankevyohykkeella: "hankevyöhykkeellä", paljas_maa: "paljas maa", pysyva_muutos: "pysyvä muutos",
+  metsamaalla: "metsämaalla", maisemaa_muuttava_toimenpide: "maisemaa muuttava toimenpide",
+};
+const STATES = [["uusi", "Uusi"], ["tarkistettu", "Tarkistettu"], ["ilmoitettu", "Ilmoitettu viranomaiselle"], ["vaara_halytys", "Väärä hälytys"]];
+const MONTHS = ["tammi", "helmi", "maalis", "huhti", "touko", "kesä", "heinä", "elo", "syys", "loka", "marras", "joulu"];
+const state = { alerts: new Map(), tilat: new Map(), kohteet: new Map(), kuvat: new Map(), loaded: false,
+  f: { prio: "all", level: "all", st: "all", q: "" }, site: null,
+  db: null, user: null, me: null, names: {}, readOnly: false };
+
+const el = (tag, attrs = {}, ...kids) => {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs)) {
+    if (v == null || v === false) continue;
+    if (k === "class") n.className = v; else if (k === "text") n.textContent = v;
+    else if (k.startsWith("on")) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v === true ? "" : v);
+  }
+  for (const k of kids.flat()) if (k != null) n.append(k.nodeType ? k : document.createTextNode(String(k)));
+  return n;
+};
+const svgEl = (tag, attrs = {}, parent, text) => {
+  const n = document.createElementNS("http://www.w3.org/2000/svg", tag);
+  for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, v);
+  if (text != null) n.textContent = text;
+  if (parent) parent.append(n);
+  return n;
+};
+const fmtD = s => { if (!s) return ""; const d = new Date(String(s).length === 10 ? s + "T00:00:00Z" : s); return isNaN(d) ? s : `${d.getUTCDate()}.${d.getUTCMonth() + 1}.${d.getUTCFullYear()}`; };
+const fmtHa = v => v == null ? "" : (v >= 10 ? Math.round(v).toLocaleString("fi-FI") : v.toLocaleString("fi-FI", { maximumFractionDigits: 1 }));
+const stOf = id => state.tilat.get(id)?.tila || "uusi";
+const hanke = a => (a.hanke && a.hanke[0]) || null;
+const siteHash = alue => "#kohde-" + alue;
+const tip = document.getElementById("tip");
+function showTip(evt, build) {
+  tip.replaceChildren(); build(tip); tip.hidden = false;
+  const r = tip.getBoundingClientRect();
+  let x, y;
+  if (evt.clientX != null && evt.type.startsWith("pointer")) { x = evt.clientX + 14; y = evt.clientY + 14; }
+  else { const b = evt.target.getBoundingClientRect(); x = b.right + 8; y = b.top; }
+  if (x + r.width > innerWidth - 8) x = Math.max(8, x - r.width - 28);
+  if (y + r.height > innerHeight - 8) y = Math.max(8, innerHeight - r.height - 8);
+  tip.style.left = x + "px"; tip.style.top = y + "px";
+}
+const hideTip = () => { tip.hidden = true; };
+const tipLine = (p, cls, text) => p.append(el("div", { class: cls, text }));
+
+// ---------------------------------------------------------------- yleiskartta
+const MAP = { x0: 60, x1: 760, y0: 6600, y1: 7800, w: 600, h: 1220 };
+const px = ([x, y]) => [(x - MAP.x0) / (MAP.x1 - MAP.x0) * MAP.w, (MAP.y1 - y) / (MAP.y1 - MAP.y0) * MAP.h];
+function drawLand() {
+  const svg = document.getElementById("map");
+  for (const poly of SUOMI.coordinates) {
+    const d = poly[0].map((p, i) => (i ? "L" : "M") + px(p).map(v => v.toFixed(1)).join(" ")).join("") + "Z";
+    svgEl("path", { d, class: "land" }, svg);
+  }
+  svgEl("g", { id: "dots" }, svg);
+}
+function areasOf() {
+  const byArea = new Map();
+  for (const [, a] of state.alerts) {
+    if (!a.keskipiste_km) continue;
+    const cur = byArea.get(a.alue) || { alue: a.alue, nimi: hanke(a)?.nimi || a.alue, km: state.kohteet.get(a.alue)?.keskipiste_km || a.keskipiste_km, n: 0, high: false };
+    cur.n += 1; cur.high = cur.high || a.prioriteetti !== "seuranta"; byArea.set(a.alue, cur);
+  }
+  return byArea;
+}
+function drawDots(byArea) {
+  const g = document.getElementById("dots");
+  g.replaceChildren();
+  const list = [...byArea.values()].sort((a, b) => (a.high === b.high ? 0 : a.high ? 1 : -1));
+  for (const ar of list) {
+    const [x, y] = px(ar.km);
+    const c = svgEl("circle", { cx: x.toFixed(1), cy: y.toFixed(1), r: 9 + Math.min(8, ar.n * 1.2), tabindex: "0", role: "link",
+      class: `dot ${ar.high ? "high" : "follow"}`, "aria-label": `${ar.nimi}: ${ar.n} hälytystä, avaa kohde` }, g);
+    svgEl("title", {}, c, `${ar.nimi} · ${ar.n} hälytystä`);
+    const go = () => { location.hash = siteHash(ar.alue); };
+    c.addEventListener("click", go);
+    c.addEventListener("keydown", e => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); go(); } });
+  }
+}
+
+// ---------------------------------------------------------------- geometria
+function rings(geom) {
+  const out = [];
+  if (!geom) return out;
+  if (geom.type === "Polygon") out.push(geom.coordinates[0]);
+  else if (geom.type === "MultiPolygon") geom.coordinates.forEach(p => out.push(p[0]));
+  return out;
+}
+// Paikallinen tasoprojektio (km) ja yhteinen sovitus useammalle geometrialle
+function frameFor(geoms, W, H, padFrac = 0.06) {
+  const all = geoms.flatMap(rings);
+  if (!all.length) return null;
+  const lat0 = all[0][0][1] * Math.PI / 180, kx = Math.cos(lat0) * 111.32, ky = 110.57;
+  let mnx = Infinity, mny = Infinity, mxx = -Infinity, mxy = -Infinity;
+  for (const r of all) for (const [lo, la] of r) { const x = lo * kx, y = -la * ky; mnx = Math.min(mnx, x); mxx = Math.max(mxx, x); mny = Math.min(mny, y); mxy = Math.max(mxy, y); }
+  const sw = Math.max(mxx - mnx, 0.05), sh = Math.max(mxy - mny, 0.05);
+  const s = Math.min(W / (sw * (1 + 2 * padFrac)), H / (sh * (1 + 2 * padFrac)));
+  const ox = (W - sw * s) / 2, oy = (H - sh * s) / 2;
+  const P = ([lo, la]) => [(lo * kx - mnx) * s + ox, (-la * ky - mny) * s + oy];
+  return { P, s, path: geom => rings(geom).map(r => r.map((p, i) => (i ? "L" : "M") + P(p).map(v => v.toFixed(1)).join(" ")).join("") + "Z").join("") };
+}
+function scaleBar(svg, s, W, H) {
+  const steps = [0.1, 0.2, 0.5, 1, 2, 5, 10];
+  const km = steps.filter(k => k * s <= W * 0.45).pop() || 0.1;
+  svgEl("line", { x1: 6, y1: H - 6, x2: 6 + km * s, y2: H - 6, class: "scale" }, svg);
+  svgEl("text", { x: 12 + km * s, y: H - 2, "font-size": Math.max(9, W / 11), fill: "currentColor" }, svg, km >= 1 ? `${km} km` : `${km * 1000} m`);
+}
+function thumb(geom) {
+  const W = 100, H = 100, f = frameFor([geom], W, H - 14, 0.08);
+  if (!f) return null;
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, "aria-hidden": "true" });
+  svgEl("path", { d: f.path(geom), class: "shape", "fill-rule": "evenodd" }, svg);
+  scaleBar(svg, f.s, W, H);
+  return svg;
+}
+function karttapaikka(km, zoom = 9) {
+  if (!km) return null;
+  // MML:n dokumentoimat parametrit: n, e (ETRS-TM35FIN, m), zoom (1-13), lang
+  const u = new URL("https://asiointi.maanmittauslaitos.fi/karttapaikka/");
+  u.search = new URLSearchParams({ lang: "fi", n: Math.round(km[1] * 1000), e: Math.round(km[0] * 1000), zoom: String(zoom) });
+  return u.toString();
+}
+function areaText(a) {
+  if (a.pinta_ala_vali_ha && a.pinta_ala_vali_ha[0] != null && a.pinta_ala_vali_ha[0] < a.pinta_ala_vali_ha[1])
+    return `${fmtHa(a.pinta_ala_vali_ha[0])}–${fmtHa(a.pinta_ala_vali_ha[1])} ha ${a.pinta_alan_lahde}`;
+  if (a.pinta_ala_ha != null) return `${fmtHa(a.pinta_ala_ha)} ha ${a.pinta_alan_lahde}`;
+  return null;
+}
+
+// ---------------------------------------------------------------- kortit
+function statusBox(id) {
+  const t = state.tilat.get(id);
+  const sel = el("select", { id: `st-${id}`, "aria-label": "Käsittelyn tila", disabled: state.readOnly || null },
+    STATES.map(([v, l]) => el("option", { value: v, selected: (t?.tila || "uusi") === v || null }, l)));
+  const note = el("textarea", { id: `nt-${id}`, rows: 1, placeholder: "Huomio muille: mitä selvitit, kenelle ilmoitit…", "aria-label": "Huomio", disabled: state.readOnly || null });
+  note.value = t?.huomio || "";
+  for (const n of [sel, note]) n.addEventListener("input", () => { n.dataset.dirty = "1"; });
+  const btn = el("button", { type: "button", class: "btn", disabled: state.readOnly || null, text: "Tallenna" });
+  const who = el("div", { class: "who" });
+  if (t?.muokattu) who.textContent = `Muokattu ${fmtD(t.muokattu)}${t.muokkaaja ? " · " + (state.names[t.muokkaaja] || "käyttäjä") : ""}`;
+  else who.textContent = state.readOnly ? "Sinulla on lukuoikeus: tilaa ei voi muuttaa." : "Ei vielä käsitelty.";
+  btn.addEventListener("click", async () => {
+    if (!state.db) return;
+    btn.disabled = true; btn.textContent = "Tallennetaan…";
+    try {
+      await state.db.collection("tilat").doc(id).set({ tila: sel.value, huomio: note.value.slice(0, 2000), muokattu: new Date().toISOString(), muokkaaja: state.me || null });
+      delete sel.dataset.dirty; delete note.dataset.dirty;
+      btn.textContent = "Tallennettu";
+    } catch (e) {
+      if (e && e.code === "invalid_argument") { state.readOnly = true; who.textContent = "Tallennus ei onnistunut: sinulla on lukuoikeus tähän sivuun."; }
+      else who.textContent = "Tallennus ei onnistunut. Yritä hetken päästä uudelleen.";
+      btn.textContent = "Tallenna"; btn.disabled = state.readOnly;
+    }
+  });
+  return el("div", { class: "status" }, sel, note, btn, who);
+}
+function card(id, a, inSite) {
+  const high = a.prioriteetti !== "seuranta";
+  const h = hanke(a);
+  const ev = a.todisteet || [];
+  const evList = el("ul", { class: "ev" }, ev.slice(0, 40).map(t => el("li", {},
+    el("span", {}, t.kuvaus || ""), el("span", { class: "src" }, [t.lahde, t.tunniste].filter(Boolean).join(" · ")))));
+  if (ev.length > 40) evList.append(el("li", { class: "src", text: `… ja ${ev.length - 40} muuta` }));
+  const kp = karttapaikka(a.keskipiste_km);
+  const area = areaText(a);
+  const name = h ? h.nimi : a.alue;
+  return el("article", { class: "alert", id: `a-${id}` },
+    el("div", { class: "a-main" },
+      el("div", { class: "a-top" },
+        el("span", { class: `prio ${high ? "high" : "follow"}`, text: high ? "Korkea" : "Seuranta" }),
+        el("span", { class: "eyebrow", text: `${LEVEL_NAME(a)} · ${fmtD(a.tapahtuma_pvm)}` })),
+      el("h3", { class: "a-title", text: a.otsikko }),
+      el("div", { class: "meta" },
+        inSite ? null : el("span", {}, el("a", { href: siteHash(a.alue), text: name }), h?.kunta ? `, ${h.kunta}` : ""),
+        h?.vaihe_teksti && !inSite ? el("span", { text: `Vaihe: ${h.vaihe_teksti}` }) : null,
+        area ? el("span", { class: "area", text: area }) : null,
+        a.tyokalu_nki_ensin ? el("span", { text: `Työkalu näki ${fmtD(a.tyokalu_nki_ensin)}` }) : null),
+      (a.korotukset || []).length ? el("div", { class: "chips" }, a.korotukset.map(k => el("span", { class: "chip", text: TAG[k] || k.replaceAll("_", " ") }))) : null,
+      el("p", { class: "a-text", text: a.kuvaus }),
+      el("p", { class: "next" }, el("b", { text: "Jatkotoimi: " }), a.jatkotoimi),
+      el("div", { class: "links" },
+        inSite ? null : el("a", { href: siteHash(a.alue), text: "Avaa kohde" }),
+        kp ? el("a", { href: kp, target: "_blank", rel: "noopener", text: "Näytä kartalla (MML Karttapaikka)" }) : null,
+        ev.some(t => (t.lahde || "").includes("metsäkeskus")) ? el("a", { href: "https://www.metsaan.fi/karttapalvelu", target: "_blank", rel: "noopener", text: "Metsäkeskuksen karttapalvelu" }) : null),
+      el("details", {}, el("summary", { text: `Todisteet (${ev.length}) ja menetelmä` }), evList, el("p", { class: "method", text: a.menetelma }))),
+    el("div", { class: "thumb" }, thumb(a.geometria), el("small", { text: "rajaus" })),
+    statusBox(id));
+}
+function sortAlerts(list) {
+  return list.sort(([, a], [, b]) => (a.prioriteetti === "seuranta") - (b.prioriteetti === "seuranta") || RANK(a) - RANK(b) || String(b.tapahtuma_pvm).localeCompare(String(a.tapahtuma_pvm)));
+}
+function keepDrafts(container, rebuild) {
+  const focusId = document.activeElement?.id;
+  const drafts = {};
+  container.querySelectorAll("select[id^='st-'], textarea[id^='nt-']").forEach(n => { if (n.dataset.dirty) drafts[n.id] = n.value; });
+  rebuild();
+  for (const [k, v] of Object.entries(drafts)) { const n = document.getElementById(k); if (n) { n.value = v; n.dataset.dirty = "1"; } }
+  if (focusId) document.getElementById(focusId)?.focus();
+}
+
+// ---------------------------------------------------------------- listanäkymä
+function seg(id, opts, key) {
+  document.getElementById(id).replaceChildren(...opts.map(([v, l]) => el("button", { type: "button", "aria-pressed": String(state.f[key] === v),
+    onclick: () => { state.f[key] = v; render(); } }, l)));
+}
+function visible() {
+  const q = state.f.q.trim().toLowerCase();
+  const lv = LEVELS.find(l => l.key === state.f.level);
+  return sortAlerts([...state.alerts.entries()].filter(([id, a]) =>
+    (state.f.prio === "all" || (state.f.prio === "high") === (a.prioriteetti !== "seuranta")) &&
+    (!lv || lv.test(a)) &&
+    (state.f.st === "all" || stOf(id) === state.f.st) &&
+    (!q || [a.alue, a.otsikko, hanke(a)?.nimi, hanke(a)?.kunta].filter(Boolean).join(" ").toLowerCase().includes(q))));
+}
+function renderList() {
+  const all = [...state.alerts.entries()];
+  const byArea = areasOf();
+  const c = document.getElementById("counts").children;
+  c[0].firstChild.textContent = all.filter(([, a]) => a.prioriteetti !== "seuranta").length;
+  c[1].firstChild.textContent = all.filter(([, a]) => a.prioriteetti === "seuranta").length;
+  c[2].firstChild.textContent = byArea.size;
+  c[3].firstChild.textContent = all.filter(([id]) => stOf(id) === "uusi").length;
+  seg("f-prio", [["all", "Kaikki"], ["high", "Korkea"], ["follow", "Seuranta"]], "prio");
+  seg("f-level", [["all", "Kaikki"], ...LEVELS.map(l => [l.key, l.label])], "level");
+  seg("f-state", [["all", "Kaikki"], ...STATES], "st");
+  drawDots(byArea);
+  const vis = visible();
+  document.getElementById("listcount").textContent = state.loaded ? `${vis.length} / ${all.length}` : "";
+  const empty = document.getElementById("empty");
+  empty.hidden = state.loaded && vis.length > 0;
+  if (state.loaded && !all.length) empty.textContent = "Tietokannassa ei ole vielä hälytyksiä. Kun Hakkuuvahti analysoi alueen, sen hälytykset ilmestyvät tähän.";
+  else if (state.loaded && !vis.length) empty.replaceChildren("Mikään hälytys ei vastaa valintoja. ", el("button", { type: "button", class: "chip", onclick: () => { state.f = { prio: "all", level: "all", st: "all", q: "" }; document.getElementById("q").value = ""; render(); } }, "Näytä kaikki"));
+  const cards = document.getElementById("cards");
+  keepDrafts(cards, () => cards.replaceChildren(...vis.map(([id, a]) => card(id, a, false))));
+}
+
+// ---------------------------------------------------------------- kohdenäkymä
+function timelineSvg(events) {
+  const t0 = Date.UTC(2025, 0, 1), now = Date.now();
+  const t1 = Date.UTC(new Date(now).getUTCFullYear(), new Date(now).getUTCMonth() + 1, 1);
+  const x0 = 120, x1 = 975, W = 1000;
+  const lanes = [{ name: "Paperilla", test: e => e.lahde === "ilmoitettu" }, { name: "Satelliitti", test: e => e.lahde !== "ilmoitettu" }];
+  const laneY = [90, 215], H = 280;
+  const X = iso => x0 + (Date.parse(iso + "T00:00:00Z") - t0) / (t1 - t0) * (x1 - x0);
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", style: "min-width:720px;width:100%;height:auto;display:block" });
+  svgEl("title", {}, svg, "Aikajana: milloin kukin hälytys olisi syntynyt");
+  for (let d = new Date(t0); d.getTime() < t1; d.setUTCMonth(d.getUTCMonth() + 1)) {
+    const m = d.getUTCMonth(), x = X(d.toISOString().slice(0, 10));
+    svgEl("line", { x1: x, x2: x, y1: 34, y2: H - 20, stroke: m === 0 ? "var(--axis)" : "var(--line)", "stroke-width": 1 }, svg);
+    if (m % 2 === 0) svgEl("text", { x: x + 3, y: 26, class: "tick" }, svg, m === 0 ? `${MONTHS[m]} ${d.getUTCFullYear()}` : MONTHS[m]);
+  }
+  lanes.forEach((l, i) => {
+    svgEl("line", { x1: x0, x2: x1, y1: laneY[i], y2: laneY[i], stroke: "var(--axis)", "stroke-width": 1 }, svg);
+    svgEl("text", { x: 0, y: laneY[i] + 4, class: "lane-label" }, svg, l.name);
+  });
+  const placed = [[], []];
+  const sorted = [...events].sort((a, b) => a.pvm.localeCompare(b.pvm));
+  for (const e of sorted) {
+    const li = lanes.findIndex(l => l.test(e));
+    const x = X(e.pvm), y = laneY[li];
+    // Nimilaput vuorotellen ylös ja alas, ja kauemmas jos lähellä on jo lappu
+    const near = placed[li].filter(p => Math.abs(p.x - x) < 120);
+    const slot = [0, 1, 2, 3].find(s => !near.some(p => p.slot === s)) ?? near.length % 4;
+    placed[li].push({ x, slot });
+    const up = slot % 2 === 0, lvl = Math.floor(slot / 2);
+    const gr = svgEl("g", { class: "tl-ev", tabindex: 0, role: "img", "aria-label": `${fmtD(e.pvm)}: ${e.otsikko}` }, svg);
+    svgEl("rect", { x: x - 12, y: y - 12, width: 24, height: 24, class: "hit" }, gr);
+    const fill = e.prioriteetti === "seuranta" ? "var(--follow)" : "var(--high)";
+    svgEl("rect", { x: x - 6, y: y - 6, width: 12, height: 12, transform: `rotate(45 ${x} ${y})`, fill, stroke: "var(--sheet)", "stroke-width": 2, class: "mark" }, gr);
+    const ty = up ? y - 18 - lvl * 30 : y + 26 + lvl * 30;
+    const anchor = x > x1 - 70 ? "end" : x < x0 + 40 ? "start" : "middle";
+    svgEl("line", { x1: x, x2: x, y1: up ? y - 8 : y + 8, y2: up ? ty + 4 : ty - 12, stroke: "var(--axis)" }, gr);
+    svgEl("text", { x, y: ty, "text-anchor": anchor, class: "ev-label" }, gr, `${fmtD(e.pvm).slice(0, -5)} ${SHORT(e)}`);
+    const m = e.otsikko.match(/(\d[\d  ]*(?:,\d)?(?:–\d[\d  ]*)?) (ha|m²)/);
+    if (m) svgEl("text", { x, y: ty + 13, "text-anchor": anchor, class: "ev-sub" }, gr, `${m[1]} ${m[2]}`);
+    const show = evt => showTip(evt, t => { tipLine(t, "t-date", `työkalu olisi hälyttänyt ${fmtD(e.pvm)} · tapahtuma ${fmtD(e.tapahtuma)}`); tipLine(t, "t-val", e.otsikko); });
+    gr.addEventListener("pointermove", show); gr.addEventListener("focus", show);
+    gr.addEventListener("pointerleave", hideTip); gr.addEventListener("blur", hideTip);
+  }
+  return svg;
+}
+function chartSvg(sr) {
+  const W = 1000, H = 360, L = 56, R = 860, T = 18, B = 312;
+  const dates = sr.viikot, n = dates.length;
+  const S = [
+    { key: "vyohyke", name: "Hankevyöhyke", color: "var(--s1)" },
+    { key: "vyohyke_herkka", name: "Hankevyöhyke, herkkä", color: "var(--s2)" },
+    { key: "kontrolli_skaalattu", name: "Kontrollimetsä, skaalattu", color: "var(--s3)" },
+  ];
+  const vmax = Math.max(60, ...S.map(s => Math.max(...sr[s.key])));
+  const stepY = [10, 20, 50, 100, 200].find(s => vmax / s <= 6) || 500;
+  const yMax = Math.ceil(vmax * 1.08 / stepY) * stepY;
+  const X = i => L + i / Math.max(1, n - 1) * (R - L), Y = v => B - v / yMax * (B - T);
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img", style: "min-width:620px;width:100%;height:auto;display:block;touch-action:pan-y" });
+  svgEl("title", {}, svg, "Vahvistettu muutos hehtaareina viikoittain");
+  for (let v = 0; v <= yMax; v += stepY) {
+    svgEl("line", { x1: L, x2: R, y1: Y(v), y2: Y(v), stroke: v ? "var(--line)" : "var(--axis)" }, svg);
+    svgEl("text", { x: L - 8, y: Y(v) + 4, "text-anchor": "end", class: "tick" }, svg, v);
+  }
+  svgEl("text", { x: L - 8, y: T - 4, "text-anchor": "end", class: "tick" }, svg, "ha");
+  for (const [v, lab] of [[50, "50 ha · laaja raivaus"], [200, "200 ha · YVA-kynnys"]]) {
+    if (v > yMax) continue;
+    svgEl("line", { x1: L, x2: R, y1: Y(v), y2: Y(v), stroke: "var(--muted)", "stroke-dasharray": "2 4" }, svg);
+    svgEl("text", { x: L + 6, y: Y(v) - 6, class: "tick" }, svg, lab);
+  }
+  dates.forEach((d, i) => {
+    if (d.slice(8) <= "07" && ["01", "04", "07", "10"].includes(d.slice(5, 7))) {
+      svgEl("line", { x1: X(i), x2: X(i), y1: B, y2: B + 5, stroke: "var(--axis)" }, svg);
+      svgEl("text", { x: X(i), y: B + 20, "text-anchor": "middle", class: "tick" }, svg, `${MONTHS[+d.slice(5, 7) - 1]} ${d.slice(2, 4)}`);
+    }
+  });
+  for (const s of S) svgEl("polyline", { points: sr[s.key].map((v, i) => `${X(i).toFixed(1)},${Y(v).toFixed(1)}`).join(" "), fill: "none", stroke: s.color, "stroke-width": 2, "stroke-linejoin": "round" }, svg);
+  const ends = S.map(s => ({ s, v: sr[s.key][n - 1], y: Y(sr[s.key][n - 1]) })).sort((a, b) => a.y - b.y);
+  for (let i = 1; i < ends.length; i++) if (ends[i].y - ends[i - 1].y < 30) ends[i].y = ends[i - 1].y + 30;
+  for (const e of ends) {
+    svgEl("circle", { cx: R, cy: Y(e.v), r: 4, fill: e.s.color, stroke: "var(--sheet)", "stroke-width": 2 }, svg);
+    svgEl("text", { x: R + 10, y: e.y, class: "ev-label" }, svg, `${fmtHa(e.v)} ha`);
+    svgEl("text", { x: R + 10, y: e.y + 14, class: "ev-sub" }, svg, e.s.name);
+  }
+  const cross = svgEl("line", { y1: T, y2: B, stroke: "var(--muted)", visibility: "hidden" }, svg);
+  const dots = S.map(s => svgEl("circle", { r: 4, fill: s.color, stroke: "var(--sheet)", "stroke-width": 2, visibility: "hidden" }, svg));
+  const hit = svgEl("rect", { x: L, y: T, width: R - L, height: B - T, fill: "transparent", tabindex: 0, "aria-label": "Kaavion arvot: käytä nuolinäppäimiä" }, svg);
+  let idx = n - 1;
+  const at = (i, evt) => {
+    idx = Math.max(0, Math.min(n - 1, i));
+    cross.setAttribute("x1", X(idx)); cross.setAttribute("x2", X(idx)); cross.setAttribute("visibility", "visible");
+    S.forEach((s, k) => { dots[k].setAttribute("cx", X(idx)); dots[k].setAttribute("cy", Y(sr[s.key][idx])); dots[k].setAttribute("visibility", "visible"); });
+    showTip(evt, t => {
+      tipLine(t, "t-date", `viikko ${fmtD(dates[idx])}`);
+      for (const s of S) t.append(el("div", { class: "row" }, el("i", { class: "key-line", style: `background:${s.color}` }), el("span", { class: "t-val", text: `${fmtHa(sr[s.key][idx])} ha` }), el("span", { text: s.name })));
+    });
+  };
+  hit.addEventListener("pointermove", evt => { const p = svg.createSVGPoint(); p.x = evt.clientX; p.y = evt.clientY; const loc = p.matrixTransform(svg.getScreenCTM().inverse()); at(Math.round((loc.x - L) / (R - L) * (n - 1)), evt); });
+  const off = () => { hideTip(); cross.setAttribute("visibility", "hidden"); dots.forEach(d => d.setAttribute("visibility", "hidden")); };
+  hit.addEventListener("pointerleave", off); hit.addEventListener("blur", off);
+  hit.addEventListener("focus", evt => at(idx, evt));
+  hit.addEventListener("keydown", evt => { if (evt.key === "ArrowLeft" || evt.key === "ArrowRight") { evt.preventDefault(); at(idx + (evt.key === "ArrowRight" ? 1 : -1), { type: "focus", target: hit }); } });
+  return svg;
+}
+function outlineSvg(k, alerts) {
+  const W = 600, H = 460;
+  const geoms = [k.vyohyke, ...alerts.map(([, a]) => a.geometria)].filter(Boolean);
+  const f = frameFor(geoms, W, H - 24, 0.04);
+  if (!f) return null;
+  const svg = svgEl("svg", { viewBox: `0 0 ${W} ${H}`, role: "img" });
+  svgEl("title", {}, svg, "Hankevyöhyke ja hälytysten rajaukset");
+  if (k.vyohyke) svgEl("path", { d: f.path(k.vyohyke), class: "zone" }, svg);
+  const paper = alerts.filter(([, a]) => a.pinta_alan_lahde === "ilmoitettu" && a.tyyppi !== "lupasignaali");
+  const sat = alerts.filter(([, a]) => a.pinta_alan_lahde === "havaittu" && a.taso !== 4);
+  const permits = alerts.filter(([, a]) => a.tyyppi === "lupasignaali");
+  for (const [, a] of paper) svgEl("path", { d: f.path(a.geometria), class: "g-paper", "fill-rule": "evenodd" }, svg);
+  for (const [, a] of sat) svgEl("path", { d: f.path(a.geometria), class: "g-sat", "fill-rule": "evenodd" }, svg);
+  for (const [, a] of permits) svgEl("path", { d: f.path(a.geometria), class: "g-permit" }, svg);
+  scaleBar(svg, f.s, W, H);
+  return svg;
+}
+function keyFigures(k, alerts) {
+  const A = alerts.map(([, a]) => a);
+  const first = [...(k.aikajana || [])].sort((a, b) => a.pvm.localeCompare(b.pvm))[0];
+  const l4i = A.filter(a => a.taso === 4 && a.pinta_alan_lahde === "ilmoitettu").sort((a, b) => b.pinta_ala_ha - a.pinta_ala_ha)[0];
+  const l4h = A.filter(a => a.taso === 4 && a.pinta_alan_lahde === "havaittu").sort((a, b) => b.pinta_ala_ha - a.pinta_ala_ha)[0];
+  const permits = A.filter(a => a.tyyppi === "lupasignaali");
+  const last = k.sarja ? k.sarja.vyohyke[k.sarja.vyohyke.length - 1] : null;
+  const keys = [];
+  if (first) keys.push([fmtD(first.pvm), `ensimmäinen hälytys (${SHORT(first).toLowerCase()}), jos työkalu olisi ollut käytössä`]);
+  if (l4i) keys.push([`${fmtHa(l4i.pinta_ala_ha)} ha`, "maankäyttömuodon muutosta ilmoitettu yhtenäiselle alueelle (24 kk)"]);
+  if (l4h) keys.push([areaText(l4h).replace(" havaittu", ""), "havaittua muutosta ilmoitusalueilla (alaraja–yläraja)"]);
+  else if (last != null) keys.push([`${fmtHa(last)} ha`, "vahvistettua muutosta hankevyöhykkeellä vuodesta 2025"]);
+  if (permits.length) keys.push([`${permits.reduce((s, a) => s + (a.todisteet || []).length, 0)} lupaa`, "rakentamislupia tarkastelualueella (Ryhti)"]);
+  return el("section", { class: "keys", "aria-label": "Avainluvut" }, keys.map(([v, l]) => el("div", { class: "key" }, el("span", { class: "v", text: v }), el("span", { class: "l", text: l }))));
+}
+function picture(kid, alt) {
+  const fig = el("figure", { class: "pic" });
+  const k = state.kuvat.get(kid);
+  if (k?.data) fig.append(el("img", { src: k.data, alt, loading: "lazy" }));
+  else fig.append(el("div", { class: "ph", text: "Kuvaa ladataan…" }));
+  return fig;
+}
+async function loadImages(k) {
+  if (!state.db || !k.kuvat) return;
+  const ids = Object.values(k.kuvat).map(v => v.id).filter(id => !state.kuvat.has(id));
+  for (const id of ids) {
+    try { const d = await state.db.collection("kuvat").doc(id).get(); state.kuvat.set(id, d.exists ? d.data() : { missing: true }); }
+    catch { state.kuvat.set(id, { missing: true }); }
+  }
+  if (ids.length && state.site === k.alue) renderSite();
+}
+function renderSite() {
+  const view = document.getElementById("siteview");
+  const alue = state.site;
+  const k = state.kohteet.get(alue);
+  const alerts = sortAlerts([...state.alerts.entries()].filter(([, a]) => a.alue === alue));
+  const h = alerts.length ? hanke(alerts[0][1]) : null;
+  const name = k?.nimi || h?.nimi || alue;
+  document.title = `${name} · Hakkuuvahti`;
+  const back = el("a", { href: "#", class: "back", text: "← Kaikki hälytykset" });
+  if (!k && !alerts.length) {
+    view.replaceChildren(back, el("div", { class: "empty", text: state.loaded ? "Tätä kohdetta ei löytynyt. Se on ehkä poistunut listalta." : "Ladataan kohdetta…" }));
+    return;
+  }
+  const kp = karttapaikka(k?.keskipiste_km || alerts[0]?.[1].keskipiste_km, 8);
+  const high = alerts.filter(([, a]) => a.prioriteetti !== "seuranta").length;
+  const parts = [];
+  parts.push(el("header", { class: "col" },
+    back,
+    el("div", { class: "eyebrow", text: [k?.kunta || h?.kunta, k?.vaihe || h?.vaihe_teksti ? `vaihe: ${k?.vaihe || h?.vaihe_teksti}` : null, k?.vyohyke_ha ? `hankevyöhyke ${fmtHa(k.vyohyke_ha)} ha` : null].filter(Boolean).join(" · ") }),
+    el("h1", { text: name }),
+    el("p", { class: "lead", text: `${alerts.length} voimassa olevaa hälytystä, joista ${high} korkealla prioriteetilla. Aikajana näyttää, milloin kukin hälytys olisi syntynyt, jos työkalu olisi ajettu kahden viikon välein vuoden 2025 alusta.` }),
+    el("div", { class: "links" },
+      kp ? el("a", { href: kp, target: "_blank", rel: "noopener", text: "Näytä kartalla (MML Karttapaikka)" }) : null,
+      (k?.rekisteri_url || h?.rekisteri_url) ? el("a", { href: k?.rekisteri_url || h?.rekisteri_url, target: "_blank", rel: "noopener", text: "Hanke datakeskusrekisterissä" }) : null),
+    el("p", { class: "small", text: `Laskettu ${fmtD(k?.laskettu)}. Kyse on havainnoista ja vihjeistä. Toimenpiteiden laillisuuden arvioi viranomainen.` })));
+  parts.push(keyFigures(k || {}, alerts));
+  if (k?.aikajana?.length) parts.push(el("section", { class: "col", style: "max-width:none" },
+    el("h2", { text: "Aikajana" }),
+    el("p", { class: "small", style: "max-width:46rem", text: "Ylemmällä raidalla ovat ilmoituksiin ja lupiin perustuvat hälytykset, alemmalla satelliittihavaintoihin perustuvat. Vie osoitin merkin päälle nähdäksesi hälytyksen." }),
+    el("div", { class: "frame" },
+      el("div", { class: "legend", "aria-hidden": "true" }, el("span", {}, el("i", { class: "key-dia", style: "background:var(--high)" }), "korkea prioriteetti"), el("span", {}, el("i", { class: "key-dia", style: "background:var(--follow)" }), "seuranta")),
+      el("div", { class: "scroll" }, timelineSvg(k.aikajana)))));
+  if (k?.sarja) {
+    const sr = k.sarja;
+    const rows = sr.viikot.map((d, i) => [d, i]).filter(([, i]) => i % 4 === 0 || i === sr.viikot.length - 1);
+    parts.push(el("section", { class: "col", style: "max-width:none" },
+      el("h2", { text: "Vahvistettu muutos kertyy" }),
+      el("p", { class: "small", style: "max-width:46rem", text: `Satelliittiaikasarjasta vahvistettu metsänpeitteen muutos hankevyöhykkeellä (${fmtHa(sr.vyohyke_metsaa_ha)} ha metsää). Kontrollimetsä on vyöhykkeen ulkopuolista metsää (${fmtHa(sr.kontrollimetsaa_ha)} ha), skaalattuna vyöhykkeen metsäalaan: se näyttää, paljonko muutosta tavallinen metsätalous tuottaisi samankokoisella alueella.` }),
+      el("div", { class: "frame" },
+        el("div", { class: "legend", "aria-hidden": "true" },
+          el("span", {}, el("i", { class: "key-line", style: "background:var(--s1)" }), "hankevyöhyke"),
+          el("span", {}, el("i", { class: "key-line", style: "background:var(--s2)" }), "hankevyöhyke, herkkä vahvistus"),
+          el("span", {}, el("i", { class: "key-line", style: "background:var(--s3)" }), "kontrollimetsä, skaalattu")),
+        el("div", { class: "scroll" }, chartSvg(sr)),
+        el("details", {}, el("summary", { text: "Näytä luvut taulukkona" }),
+          el("div", { class: "scroll" }, el("table", { class: "data" },
+            el("thead", {}, el("tr", {}, ["Viikko", "Vyöhyke (ha)", "Herkkä (ha)", "Kontrolli (ha)"].map(t => el("th", { text: t })))),
+            el("tbody", {}, rows.map(([d, i]) => el("tr", {}, [fmtD(d), fmtHa(sr.vyohyke[i]), fmtHa(sr.vyohyke_herkka[i]), fmtHa(sr.kontrolli_skaalattu[i])].map(v => el("td", { class: "num", text: v })))))))))));
+  }
+  if (k?.kuvat) {
+    const kv = k.kuvat;
+    const sec = el("section", { class: "col", style: "max-width:none" }, el("h2", { text: "Ennen ja jälkeen" }),
+      el("p", { class: "small", style: "max-width:46rem", text: "Sentinel-2-kuvat hankevyöhykkeen ympäriltä (10 m:n pikselit). Ensimmäinen on muutosta edeltäneen kesän mediaani, toinen uusin selkeä kuva." }));
+    const pics = el("div", { class: "pics" });
+    for (const [key, lab] of [["ennen", "Ennen"], ["jalkeen", "Jälkeen"]]) {
+      if (!kv[key]) continue;
+      const fig = picture(kv[key].id, `${lab}: ${kv[key].kuvaus}`);
+      fig.append(el("figcaption", { text: `${lab}: ${kv[key].kuvaus}` }));
+      pics.append(fig);
+    }
+    sec.append(el("div", { class: "frame" }, pics));
+    parts.push(sec);
+  }
+  const ol = outlineSvg(k || {}, alerts);
+  const mk = k?.kuvat?.muutoskartta;
+  if (ol || mk) {
+    const grid = el("div", { class: "pics" });
+    if (ol) grid.append(el("figure", { class: "pic outline" }, ol, el("figcaption", {},
+      "Katkoviiva: hankevyöhyke. ", el("span", { style: "color:var(--s1)", text: "Sininen" }), ": ilmoitettu maankäyttömuodon muutos. ",
+      el("span", { style: "color:var(--s2)", text: "Oranssi" }), ": havaittu muutos. Musta: rakentamislupien kohdat.")));
+    if (mk) { const fig = picture(mk.id, mk.kuvaus); fig.append(el("figcaption", { text: `${mk.kuvaus}. Keltainen = tuorein, violetti = vanhin.` })); grid.append(fig); }
+    parts.push(el("section", { class: "col", style: "max-width:none" }, el("h2", { text: "Rajaukset ja muutoskartta" }), el("div", { class: "frame" }, grid)));
+  }
+  const list = el("div", { class: "cards" }, alerts.map(([id, a]) => card(id, a, true)));
+  parts.push(el("section", { class: "col", style: "max-width:none" }, el("h2", { text: `Hälytykset (${alerts.length})` }), list));
+  keepDrafts(view, () => view.replaceChildren(...parts));
+  if (k) loadImages(k);
+}
+
+// ---------------------------------------------------------------- reititys
+function route() {
+  const m = location.hash.match(/^#kohde-([A-Za-z0-9_.~-]+)$/);
+  const next = m ? m[1] : null;
+  const changed = next !== state.site;
+  state.site = next;
+  document.getElementById("listview").hidden = !!next;
+  document.getElementById("siteview").hidden = !next;
+  if (!next) document.title = "Hakkuuvahdin hälytykset";
+  render();
+  if (changed) window.scrollTo(0, 0);
+}
+function render() {
+  hideTip();
+  if (state.site) renderSite(); else renderList();
+  const latest = [...state.alerts.values()].map(a => a.viety).filter(Boolean).sort().pop();
+  if (state.loaded) document.getElementById("updated").textContent = latest ? `Päivitetty ${fmtD(latest)}` : "";
+}
+
+// ---------------------------------------------------------------- tietokanta
+async function start() {
+  drawLand();
+  window.addEventListener("hashchange", route);
+  route();
+  document.getElementById("q").addEventListener("input", e => { state.f.q = e.target.value; render(); });
+  const db = await window.claude?.use?.("db");
+  if (!db) {
+    state.loaded = true;
+    document.getElementById("updated").textContent = "";
+    const empty = document.getElementById("empty");
+    empty.textContent = "Hälytyksiä ei voitu ladata tässä näkymässä. Avaa sivu kirjautuneena claude.ai:ssa.";
+    empty.hidden = false;
+    return;
+  }
+  state.db = db;
+  const user = await window.claude.use("user");
+  state.user = user;
+  if (user) {
+    state.me = await user.id();
+    state.readOnly = (await user.can("data.write")) === false;
+  }
+  db.collection("halytykset").onSnapshot(snap => {
+    state.alerts = new Map(snap.docs.map(d => [d.id, d.data()]));
+    state.loaded = true;
+    render();
+  }, () => { state.loaded = true; render(); });
+  db.collection("kohteet").onSnapshot(snap => {
+    state.kohteet = new Map(snap.docs.map(d => [d.data().alue, d.data()]));
+    render();
+  }, () => { });
+  db.collection("tilat").onSnapshot(async snap => {
+    state.tilat = new Map(snap.docs.map(d => [d.id, d.data()]));
+    const ids = [...new Set([...state.tilat.values()].map(t => t.muokkaaja).filter(Boolean))].filter(i => !(i in state.names));
+    if (ids.length && state.user) {
+      try { const ps = await state.user.profiles(ids); for (const i of ids) state.names[i] = ps[i]?.name || "käyttäjä"; } catch { }
+    }
+    render();
+  }, () => { });
+}
+start();
+</script>

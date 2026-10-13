@@ -768,5 +768,6 @@ def backtest(area_name: str, start: str, end: str, step_days: int = 7) -> pd.Dat
     finally:
         lg.setLevel(level)
     rows = [{"ensimmainen_ajo": d, "taso": a["taso"], "tapahtuma": a["tapahtuma_pvm"], "otsikko": a["otsikko"],
-             "korotukset": ",".join(a["korotukset"]), "prioriteetti": a["prioriteetti"]} for d, a in first.values()]
+             "korotukset": ",".join(a["korotukset"]), "prioriteetti": a["prioriteetti"], "tyyppi": a["tyyppi"],
+             "lahde": a["pinta_alan_lahde"]} for d, a in first.values()]
     return pd.DataFrame(rows).sort_values(["ensimmainen_ajo", "taso"]) if rows else pd.DataFrame()

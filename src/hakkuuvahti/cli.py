@@ -19,6 +19,8 @@ def main(argv: list[str] | None = None) -> int:
     pr.add_argument("--force", action="store_true", help="lataa uudelleen, vaikka tämän päivän kopio on jo")
     tg = sub.add_parser("triage", help="esiseula: hankelistan hakujärjestys -> out/watchlist/jarjestys.csv")
     tg.add_argument("--min-forest", type=float, default=0.3, help="vähämetsäinen, jos metsää alle tämän osuuden")
+    ko = sub.add_parser("kohde", help="kohdenäkymän aineisto (aikajana, kertymä, kuvat) -> out/<alue>/kohde.json")
+    ko.add_argument("areas", nargs="+")
     sub.add_parser("export", help="kaikkien alueiden hälytykset hälytyslistasivulle -> out/halytykset_export.json")
     r = sub.add_parser("ref", help="hae viranomaisaineistot alueelle")
     r.add_argument("area")
@@ -66,6 +68,12 @@ def main(argv: list[str] | None = None) -> int:
 
         fetch_ref.run(args.area)
         return 0
+    if args.cmd == "kohde":
+        from . import kohde
+
+        for a in args.areas:
+            kohde.run(a)
+        return 0
     if args.cmd == "export":
         from . import export
 
@@ -93,7 +101,8 @@ def main(argv: list[str] | None = None) -> int:
 
         if args.backtest:
             df = alerts.backtest(args.area, *args.backtest)
-            print(df.to_string(index=False) if len(df) else "ei hälytyksiä")
+            cols = [c for c in df.columns if c not in ("tyyppi", "lahde")]
+            print(df[cols].to_string(index=False) if len(df) else "ei hälytyksiä")
         else:
             alerts.run(args.area, args.asof)
         return 0

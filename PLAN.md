@@ -534,6 +534,12 @@ signaali yhdistetään muuhun tietoon (yhtiön toimiala, kunnan kaavoitusaloite)
 - **Päivitys:** `hakkuuvahti alerts <alue>` → `hakkuuvahti export` → tiedostot `out/halytykset_export/*.json` kirjoitetaan
   kokoelmaan `halytykset` (ArtifactData batch, 50 kerrallaan). Sivua ei tarvitse julkaista uudelleen.
 - Kontrollialueet (`role: negative`) jätetään pois. Kiinteistötunnuksia ei viedä.
+- **Kohdenäkymä** (`#kohde-<alue>`, 2026-10-13): avainluvut, aikajana (takautuva ajo 14 pv välein), kertymäkaavio
+  (vyöhyke vs. skaalattu kontrollimetsä), Sentinel-2 ennen/jälkeen, rajaukset ja muutoskartta sekä alueen hälytykset.
+  Aineisto: `hakkuuvahti kohde <alue>` → `out/<alue>/kohde.json` + JPEG:t → `export` → kokoelmat `kohteet` ja `kuvat`.
+  Kuvat ovat tietokannassa data-URI:na (alle 256 KiB / dokumentti, koko tietokanta enintään 100 Mt, arvio noin 25 Mt / 100 aluetta),
+  koska assets-kykyä käyttävää sivua ei voi jakaa organisaation ulkopuolelle.
+- Sivun lähde on repossa: `web/halytyslista.src.html` + `web/suomi_3067km.json`, kokoaminen `python3 web/build.py` → `out/web/`.
 - Avoimia asioita: sivulta puuttuvat vanhentuneiden hälytysten poisto (hälytys, joka ei enää ole voimassa, jää näkyviin) ja kuvat
   (Sentinel-2-rajaukset assets-kyvyllä).
 
