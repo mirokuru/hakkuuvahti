@@ -149,3 +149,32 @@ def test_level4_observed_says_exceeds_only_when_lower_bound_exceeds(monkeypatch)
         obs = [x for x in alerts._level4_group(area, luc, [], P, "2026-10-12", 400, luc.crs)
                if x["pinta_alan_lahde"] == "havaittu"]
         assert obs[0]["otsikko"].startswith(word), (lo, hi, obs[0]["otsikko"])
+
+
+def test_breakdown_separates_block_from_corridor(tmp_path):
+    import numpy as np
+    import rasterio
+    from rasterio.transform import from_origin
+    from shapely.geometry import box as bx
+    from shapely.ops import unary_union
+
+    # 1 500 × 1 000 m tontti (150 ha) ja 4 km × 60 m käytävä (24 ha), kaikki raivattu 2026
+    block, corr = bx(0, 0, 1500, 1000), bx(1500, 470, 5500, 530)
+    tr = from_origin(0, 1000, 10, 10)
+    conf = np.full((100, 560), np.nan, np.float32)
+    from rasterio import features
+    m = features.rasterize([(unary_union([block, corr]), 1)], out_shape=conf.shape, transform=tr).astype(bool)
+    conf[m] = (pd.Timestamp("2026-06-01") - pd.Timestamp("1970-01-01")).days
+    with rasterio.open(tmp_path / "muutos.tif", "w", driver="GTiff", width=560, height=100, count=2,
+                       dtype="float32", crs=3067, transform=tr) as d:
+        d.write(conf, 1)
+        d.write(np.ones_like(conf), 2)
+        d.descriptions = ("vahvistus_pvm", "metsa")
+    a = _Area()
+    a.out_dir = tmp_path
+    bd = alerts.breakdown(a, unary_union([block, corr]), "2026-10-01", P)
+    assert len(bd["lohkot"]) == 1
+    assert abs(bd["lohkot"][0]["havaittu_ha"] - 150) < 3
+    assert abs(bd["muut"]["havaittu_ha"] - 24) < 3
+    t = alerts.breakdown_text(bd, "havaittu", P)
+    assert "yhdellä yhtenäisellä" in t and "käytävillä" in t and "ilmoittajaa" in t

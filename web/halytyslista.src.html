@@ -210,13 +210,23 @@ section.guide h2 { font-size: 26px; font-weight: 600; }
 .levels th, .levels td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
 .levels th { font-family: var(--f-data); font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--muted); font-weight: 500; }
 .sources { font-size: 14px; color: var(--muted); max-width: 90ch; }
+.coverage { background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; padding: 10px 12px; font-size: 14px; display: grid; gap: 6px; }
+.coverage b { font-family: var(--f-display); font-size: 18px; font-weight: 600; font-variant-numeric: tabular-nums; }
+.coverage .bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; }
+.coverage .bar i { display: block; height: 100%; background: var(--accent); }
+.coverage ul { margin: 4px 0 0; padding-left: 1.1em; max-height: 220px; overflow-y: auto; font-size: 13px; color: var(--ink-2); }
+.pilot { font-family: var(--f-data); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); margin-left: 8px; }
+.about { display: grid; gap: 14px; }
+.about p { max-width: 72ch; }
+.linkbtn { font: inherit; font-size: 14px; background: none; border: 0; padding: 0; color: var(--accent); text-decoration: underline; cursor: pointer; }
+.status .ro { grid-column: 1 / -1; font-size: 14px; }
 @media (prefers-reduced-motion: reduce) { * { scroll-behavior: auto !important; } }
 </style>
 
 <div class="wrap">
   <header class="top">
     <div>
-      <div class="eyebrow">Hakkuuvahti · datakeskushankkeet</div>
+      <div class="eyebrow">Hakkuuvahti · datakeskushankkeet<a class="pilot" href="#tietoa">Kokeiluversio</a></div>
       <h1>Hakkuuvahdin hälytykset</h1>
       <p>Vihjeitä metsän raivauksesta ja rakentamisaikeista datakeskushankkeiden alueilla. Jokainen hälytys on syy selvittää asiaa lisää. Laillisuuden arvioi viranomainen.</p>
     </div>
@@ -228,11 +238,12 @@ section.guide h2 { font-size: 26px; font-weight: 600; }
       <div class="counts" id="counts" aria-live="polite">
         <div><b>–</b><span>korkea prioriteetti</span></div>
         <div><b>–</b><span>seurannassa</span></div>
-        <div><b>–</b><span>aluetta</span></div>
+        <div><b>–</b><span>aluetta, joilla hälytyksiä</span></div>
         <div><b>–</b><span>uutta, tarkistamatta</span></div>
         <div><b>–</b><span>havaittua tilannetta</span></div>
         <div><b>–</b><span>tilannetta käsittelemättä</span></div>
       </div>
+      <div class="coverage" id="coverage" hidden></div>
       <figure class="map">
         <svg id="map" viewBox="0 0 600 1220" role="img" aria-label="Suomen kartta, jossa hälytysalueet pisteinä"></svg>
         <figcaption>Pisteen väri kertoo alueen vakavimman hälytyksen prioriteetin. Napauta pistettä avataksesi kohteen.</figcaption>
@@ -256,6 +267,20 @@ section.guide h2 { font-size: 26px; font-weight: 600; }
 
   <div class="site" id="siteview" hidden></div>
 
+  <section class="guide about" id="tietoa">
+    <div>
+      <div class="eyebrow">Tietoa palvelusta</div>
+      <h2>Kokeiluversio: vihjeitä, ei todisteita</h2>
+    </div>
+    <div class="guide-grid">
+      <div><h3>Mikä tämä on</h3><p>Hakkuuvahti etsii avoimista aineistoista merkkejä metsän raivauksesta ja rakentamisaikeista datakeskushankkeiden alueilla. Se yhdistää Metsäkeskuksen metsänkäyttöilmoitukset, Ryhdin rakentamisluvat, datakeskusrekisterin hankkeet ja Sentinel-satelliittikuvat. Tarkoitus on auttaa järjestöjä, toimittajia ja aktiiveja löytämään tilanteita, joita kannattaa selvittää tarkemmin.</p></div>
+      <div><h3>Mitä se ei ole</h3><p>Hälytys ei ole väite lainvastaisuudesta. Laillisuuden arvioi viranomainen. Satelliittitulkinnassa pikseli on 10 metriä, joten pinta-alat ovat arvioita. Koneita, maansiirtoja tai pieniä muutoksia ei näe. Avoin aineisto ei kerro, kuka metsänkäyttöilmoituksen on tehnyt. Palvelu ei hae eikä näytä kiinteistö- tai omistajatietoja.</p></div>
+      <div><h3>Kattavuus ja päivitys</h3><p>Alueita analysoidaan vähitellen; vasemman reunan laskuri kertoo, montako hankealuetta on käyty läpi. Alue, jolla ei ole hälytyksiä, voi olla vielä analysoimatta. Tiedot päivitetään toistaiseksi käsin, ja päivityspäivä näkyy sivun yläkulmassa ja kunkin kohteen kohdalla. Datakeskusrekisterin hankkeista osalla ei ole sijaintia, eikä niitä ole mukana.</p></div>
+      <div><h3>Palaute ja korjaukset</h3><p>Jos hälytys on väärä, siitä puuttuu jotain tai tiedät alueesta lisää, jätä kommentti. Hälytyskortin <i>Anna palautetta</i> -painike kiinnittää kommentin siihen korttiin. Kommentit näkyvät kaikille, joilla on sivuun kommentointioikeus, joten älä kirjoita niihin henkilötietoja tai luottamuksellisia lähteitä. Käsittelytilan voivat merkitä sivun ylläpitäjä ja kutsutut muokkaajat.</p>
+        <p id="fb-general" hidden><button type="button" class="linkbtn">Anna palautetta palvelusta</button></p></div>
+    </div>
+  </section>
+
   <section class="guide" id="ohje">
     <div>
       <div class="eyebrow">Ohje</div>
@@ -277,7 +302,7 @@ section.guide h2 { font-size: 26px; font-weight: 600; }
       <div><h3>Korkea ja seuranta</h3><p>Seurantaan jäävät vihjeet, jotka selittyvät aiemmalla tavallisella hakkuuilmoituksella tai jotka osuvat jo valmiiksi avoimelle maalle. Niitä ei poisteta: jos hankealue jää pysyvästi puuttomaksi, kyse on maankäyttömuodon muutoksesta, ja vihje nousee korkeaksi.</p></div>
       <div><h3>Pinta-alan vaihteluväli</h3><p>Havaittu pinta-ala näytetään välinä. Alaraja sisältää vain ilmoitusalueiden pikselit, jotka ovat puuttomia uusimmassa selkeässä kuvassa. Yläraja sisältää myös 400 metrin vyöhykkeen ympärillä. "Ylittää 200 ha" sanotaan vain, kun alarajakin ylittää kynnyksen.</p></div>
       <div><h3>Yhtenäisyys</h3><p>YVA-kynnys koskee yhtenäiseksi katsottavaa aluetta. Työkalu ryhmittelee alle 400 metrin päässä toisistaan olevat kuviot. Lopullisen tulkinnan tekee viranomainen.</p></div>
-      <div><h3>Mitä seuraavaksi</h3><p>Jokaisessa hälytyksessä on ehdotettu jatkotoimi. Lupapäätökset ja metsänkäyttöilmoitukset ovat julkisia, ja niitä voi pyytää kunnalta tai Metsäkeskukselta. Merkitse tarkistamasi hälytys tähän sivulle, jotta muut näkevät tilanteen.</p></div>
+      <div><h3>Mitä seuraavaksi</h3><p>Jokaisessa hälytyksessä on ehdotettu jatkotoimi. Lupapäätökset ja metsänkäyttöilmoitukset ovat julkisia, ja niitä voi pyytää kunnalta tai Metsäkeskukselta. Sivun ylläpitäjä ja kutsutut muokkaajat merkitsevät käsittelytilan, jotta kaikki näkevät, mitä on jo selvitetty.</p></div>
     </div>
     <p class="sources">Lähteet: Suomen metsäkeskus, metsänkäyttöilmoitukset ja metsämaski (CC BY 4.0) · Syke, Ryhti-tietojärjestelmän rakentamisluvat (CC BY 4.0) · sisältää muokattua Copernicus Sentinel-2- ja Sentinel-1-dataa · Maanmittauslaitos (CC BY 4.0) · Datakeskushankkeiden kansallinen rekisteri (CC BY 4.0) · Suomen ääriviiva: Natural Earth. Työkalu ei hae eikä näytä kiinteistö- tai omistajatietoja.</p>
   </section>
@@ -307,7 +332,7 @@ const STATES = [["uusi", "Uusi"], ["tarkistettu", "Tarkistettu"], ["ilmoitettu",
 const MONTHS = ["tammi", "helmi", "maalis", "huhti", "touko", "kesä", "heinä", "elo", "syys", "loka", "marras", "joulu"];
 const state = { alerts: new Map(), tilat: new Map(), kohteet: new Map(), kuvat: new Map(), loaded: false,
   f: { prio: "all", level: "all", st: "all", q: "" }, site: null,
-  db: null, user: null, me: null, names: {}, readOnly: false, recipient: {} };
+  db: null, user: null, me: null, names: {}, readOnly: true, recipient: {}, comments: null, kattavuus: null };
 
 const el = (tag, attrs = {}, ...kids) => {
   const n = document.createElement(tag);
@@ -432,6 +457,13 @@ function areaText(a) {
 // ---------------------------------------------------------------- kortit
 function statusBox(id) {
   const t = state.tilat.get(id);
+  if (state.readOnly) {
+    const label = STATES.find(([v]) => v === (t?.tila || "uusi"))?.[1] || "Uusi";
+    return el("div", { class: "status" }, el("div", { class: "ro" },
+      el("b", { text: `Käsittely: ${label}` }),
+      t?.muokattu ? el("span", { class: "src", text: ` · ${fmtD(t.muokattu)}` }) : null,
+      t?.huomio ? el("p", { class: "small", text: t.huomio }) : null));
+  }
   const sel = el("select", { id: `st-${id}`, "aria-label": "Käsittelyn tila", disabled: state.readOnly || null },
     STATES.map(([v, l]) => el("option", { value: v, selected: (t?.tila || "uusi") === v || null }, l)));
   const note = el("textarea", { id: `nt-${id}`, rows: 1, placeholder: "Huomio muille: mitä selvitit, kenelle ilmoitit…", "aria-label": "Huomio", disabled: state.readOnly || null });
@@ -482,6 +514,7 @@ function card(id, a, inSite) {
       el("p", { class: "next" }, el("b", { text: "Jatkotoimi: " }), a.jatkotoimi),
       el("div", { class: "links" },
         inSite ? null : el("a", { href: siteHash(a.alue), text: "Avaa kohde" }),
+        state.comments ? el("button", { type: "button", class: "linkbtn", text: "Anna palautetta", onclick: e => feedback(e.target.closest("article")) }) : null,
         kp ? el("a", { href: kp, target: "_blank", rel: "noopener", text: "Näytä kartalla (MML Karttapaikka)" }) : null,
         ev.some(t => (t.lahde || "").includes("metsäkeskus")) ? el("a", { href: "https://www.metsakeskus.fi/fi/avoin-metsa-ja-luontotieto/aineistot-paikkatieto-ohjelmille/paikkatietoaineistot", target: "_blank", rel: "noopener", text: "Metsänkäyttöilmoitukset (Metsäkeskuksen avoin aineisto)" }) : null),
       el("details", {}, el("summary", { text: `Todisteet (${ev.length}) ja menetelmä` }), evList, el("p", { class: "method", text: a.menetelma }))),
@@ -514,7 +547,25 @@ function visible() {
     (state.f.st === "all" || stOf(id) === state.f.st) &&
     (!q || [a.alue, a.otsikko, hanke(a)?.nimi, hanke(a)?.kunta].filter(Boolean).join(" ").toLowerCase().includes(q))));
 }
+async function feedback(target) {
+  if (!state.comments || !target) return;
+  try { await state.comments.openComposer({ element: target }); }
+  catch (e) { if (e && e.code === "unavailable") { state.comments = null; render(); } }
+}
+function renderCoverage() {
+  const box = document.getElementById("coverage");
+  const k = state.kattavuus;
+  box.hidden = !k;
+  if (!k) return;
+  const n = k.analysoitu.length, all = k.alueita;
+  box.replaceChildren(
+    el("div", {}, el("b", { text: `${n} / ${all}` }), " hankealuetta analysoitu"),
+    el("div", { class: "bar", role: "img", "aria-label": `${n} / ${all} analysoitu` }, el("i", { style: `width:${(100 * n / Math.max(1, all)).toFixed(1)}%` })),
+    k.odottaa.length ? el("details", {}, el("summary", { text: `Odottaa analyysia (${k.odottaa.length})` }),
+      el("ul", {}, k.odottaa.map(o => el("li", { text: o.nimi })))) : null);
+}
 function renderList() {
+  renderCoverage();
   const all = [...state.alerts.entries()];
   const byArea = areasOf();
   const c = document.getElementById("counts").children;
@@ -970,8 +1021,18 @@ async function start() {
   state.user = user;
   if (user) {
     state.me = await user.id();
-    state.readOnly = (await user.can("data.write")) === false;
+    state.readOnly = !((await user.isOwner()) || (await user.canEdit()));
   }
+  window.claude.use("comments").then(c => {
+    state.comments = c;
+    const g = document.getElementById("fb-general");
+    if (c) { g.hidden = false; g.querySelector("button").onclick = () => feedback(document.getElementById("tietoa")); }
+    render();
+  });
+  db.collection("meta").onSnapshot(snap => {
+    state.kattavuus = snap.docs.find(d => d.id === "kattavuus")?.data() || null;
+    render();
+  }, () => { });
   db.collection("halytykset").onSnapshot(snap => {
     state.alerts = new Map(snap.docs.map(d => [d.id, d.data()]));
     state.loaded = true;
@@ -990,5 +1051,6 @@ async function start() {
     render();
   }, () => { });
 }
+document.querySelector(".pilot").addEventListener("click", e => { e.preventDefault(); document.getElementById("tietoa").scrollIntoView({ behavior: "smooth" }); });
 start();
 </script>

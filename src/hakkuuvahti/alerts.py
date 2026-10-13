@@ -342,6 +342,53 @@ def observed_range(area, union, asof, p) -> tuple[float | None, float | None, ob
     return min(float(treeless.sum() * _px_ha()), hi), hi, day
 
 
+def breakdown(area, union, asof, p) -> dict | None:
+    """Ilmoitusalueiden erittely: yhtenäiset lohkot (yli l4_block_width_m leveät, vähintään l4_block_min_ha)
+    ja muut (kapeat käytävät, pienet kuviot) sekä kunkin vahvistettu muutos ikkunan ajalta. Yksi luku
+    sekoittaa muuten esimerkiksi tontin ja kilometrien johtokäytävän, joiden tekijä voi olla eri."""
+    from rasterio import features
+    from scipy import ndimage
+
+    from .change import read_band
+
+    tif = area.out_dir / "muutos.tif"
+    if not tif.exists():
+        return None
+    conf, tr = read_band(tif, "vahvistus_pvm")
+    ins = features.rasterize([(union, 1)], out_shape=conf.shape, transform=tr).astype(bool)
+    res = config.params()["grid"]["resolution"]
+    k = int(p["l4_block_width_m"] / res) + 1
+    wide = ndimage.binary_dilation(ndimage.binary_opening(ins, structure=np.ones((k, k))), iterations=2) & ins
+    lab, n = ndimage.label(wide)
+    start = pd.Timestamp(asof) - pd.DateOffset(months=p["window_months"])
+    ch = confirmed(area, "vahvistus_pvm", union, start, asof)
+    px = _px_ha()
+    blocks, rest = [], ins.copy()
+    for i in range(1, n + 1):
+        m = lab == i
+        if m.sum() * px < p["l4_block_min_ha"]:
+            continue
+        rest &= ~m
+        blocks.append({"ilmoitettu_ha": round(float(m.sum() * px), 1), "havaittu_ha": round(float((ch & m).sum() * px), 1)})
+    blocks.sort(key=lambda b: -b["ilmoitettu_ha"])
+    return {"lohkot": blocks, "muut": {"ilmoitettu_ha": round(float(rest.sum() * px), 1),
+                                       "havaittu_ha": round(float((ch & rest).sum() * px), 1)}}
+
+
+def breakdown_text(bd: dict | None, lahde: str, p: dict) -> str:
+    if not bd or not bd["lohkot"] or (bd["muut"]["ilmoitettu_ha"] < 5 and len(bd["lohkot"]) == 1):
+        return ""
+    key = "havaittu_ha" if lahde == "havaittu" else "ilmoitettu_ha"
+    v = [f"{_fmt_ha(b[key])} ha" for b in bd["lohkot"]]
+    n = len(v)
+    luku = {1: "yhdellä", 2: "kahdella", 3: "kolmella", 4: "neljällä", 5: "viidellä"}.get(n, str(n))
+    alat = v[0] if n == 1 else ", ".join(v[:-1]) + " ja " + v[-1]
+    alku = "Ilmoitusalueiden sisällä raivattua on" if lahde == "havaittu" else "Ilmoitusalueista on"
+    return (f" {alku} {luku} yhtenäisellä, yli {p['l4_block_width_m']} m leveällä lohkolla {alat} sekä kapeilla "
+            f"käytävillä ja pienillä kuvioilla {_fmt_ha(bd['muut'][key])} ha. Avoin aineisto ei kerro ilmoittajaa, "
+            f"joten eri osien tekijä ja tarkoitus (esimerkiksi tontti tai johto- tai tiekäytävä) on selvitettävä erikseen.")
+
+
 def project_zone(area, decl, projects, p, asof=None):
     """Hankevyöhyke: maankäyttömuodon muutosta koskevat ilmoitusryhmät + puskuri ja rekisterin
     sijainti (ympyrä, jonka ala vastaa hankkeen pinta-alaa, + marginaali). Herkkä tunnistus
@@ -624,6 +671,7 @@ def _level4_group(area, luc, projects, p, asof, buf, crs) -> list[dict]:
     # Ryhmän pysyvä tunniste: varhaisin ryhmän ilmoitus
     anchor = luc.sort_values("saapui").FORESTUSEDECLARATIONNUMBER.iloc[0]
     lo, hi, lo_day = observed_range(area, union, asof, p)
+    bd = breakdown(area, union, asof, p)
 
     out = []
     for lahde, ha in (("ilmoitettu", decl_ha), ("havaittu", hi)):
@@ -656,7 +704,7 @@ def _level4_group(area, luc, projects, p, asof, buf, crs) -> list[dict]:
             "alue": area.name, "taso": 4, "tyyppi": "yva_kynnys",
             "otsikko": (f"{'Ylittää' if ylittaa else 'Saattaa ylittää' if saattaa else 'Lähestyy'} 200 ha:n "
                         f"YVA-kynnyksen: {ala_txt} ha {lahde} ({hanke})"),
-            "kuvaus": (f"{perus}{vaihe} YVA-lain (252/2017) liitteen 1 kohdan 2 f mukaan arviointimenettelyä "
+            "kuvaus": (f"{perus}{breakdown_text(bd, lahde, p)}{vaihe} YVA-lain (252/2017) liitteen 1 kohdan 2 f mukaan arviointimenettelyä "
                        f"sovelletaan, kun yli 200 ha:n yhtenäiseksi katsottavan alueen metsä-, suo- tai "
                        f"kosteikkoluonto muutetaan pysyväisluonteisesti. Yhtenäisyyden arvioi viranomainen."),
             "jatkotoimi": ("Selvitä hankkeen YVA-menettelyn vaihe ja onko viranomainen arvioinut toimenpiteet. "
@@ -667,6 +715,7 @@ def _level4_group(area, luc, projects, p, asof, buf, crs) -> list[dict]:
                                   if lahde == "havaittu" else None),
             "korotukset": _escalations(projects, p) + (["ylittaa_200ha"] if ylittaa else [])
                           + (["saattaa_ylittaa_200ha"] if saattaa else []),
+            "erittely": bd,
             "prioriteetti": "korkea",
             "hanke": projects, "geometria": _wgs(union, crs),
             "todisteet": [{"lahde": "Suomen metsäkeskus, metsänkäyttöilmoitukset (CC BY 4.0)",

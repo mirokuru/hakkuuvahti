@@ -88,6 +88,8 @@ alerts:
   # Taso 4: YVA-kynnys (YVA-laki 252/2017 liite 1 kohta 2 f: > 200 ha)
   l4_approach_ha: 150
   l4_threshold_ha: 200
+  l4_block_width_m: 100           # erittely: yhtenäinen lohko = yli 100 m leveä ja vähintään l4_block_min_ha
+  l4_block_min_ha: 20
   window_months: 24
   observed_buffer_m: 400          # havaittu muutos lasketaan ilmoitusalueilta + puskuri (kunnes cluster.py on valmis)
   # Hankkeen vaiheet (datakeskusrekisteri), joissa YVA tai kaava on kesken -> korotus

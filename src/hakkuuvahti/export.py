@@ -43,6 +43,7 @@ def run() -> list[dict]:
             d["viety"] = now
             docs.append({"id": doc_id(a["id"]), "data": d})
     _kohteet(now)
+    _kattavuus(now)
     out = config.ROOT / "out" / "halytykset_export.json"
     out.write_text(json.dumps(docs, ensure_ascii=False))
     # Yksi tiedosto per dokumentti tietokantaan kirjoittamista varten (ArtifactData file_path)
@@ -88,3 +89,25 @@ def _kohteet(now: str) -> None:
         (kd / f"{doc_id(name)}.json").write_text(json.dumps(doc, ensure_ascii=False))
         n += 1
     log.info("kohteita %d", n)
+
+
+def _kattavuus(now: str) -> None:
+    """Mitkä seurattavat alueet on jo analysoitu (kohde.json) ja mitkä odottavat: sivu näyttää kattavuuden,
+    jottei hälytysten puuttumista luettaisi rauhalliseksi tilanteeksi alueella, jota ei ole vielä käyty läpi."""
+    tehty, odottaa = [], []
+    for name, meta in config.all_areas().items():
+        if meta.get("role") == "negative":
+            continue
+        f = config.ROOT / "out" / name / "kohde.json"
+        nimi = (meta.get("hankkeet") or [None])[0] or meta.get("name") or name
+        if f.exists():
+            k = json.loads(f.read_text())
+            tehty.append({"alue": name, "nimi": k.get("nimi") or nimi, "laskettu": k.get("laskettu")})
+        else:
+            odottaa.append({"alue": name, "nimi": nimi})
+    doc = {"alueita": len(tehty) + len(odottaa), "analysoitu": sorted(tehty, key=lambda x: x["nimi"]),
+           "odottaa": sorted(odottaa, key=lambda x: x["nimi"]), "viety": now}
+    d = config.ROOT / "out" / "meta_export"
+    d.mkdir(exist_ok=True)
+    (d / "kattavuus.json").write_text(json.dumps(doc, ensure_ascii=False))
+    log.info("kattavuus: %d / %d aluetta analysoitu", len(tehty), doc["alueita"])
