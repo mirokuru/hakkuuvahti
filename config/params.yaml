@@ -91,6 +91,9 @@ alerts:
   zone_buffer_m: 400              # maankäyttömuodon muutosta koskevat ilmoitusryhmät + puskuri
   zone_register_margin_m: 500     # rekisterin pisteestä: säde pinta-alasta (ympyrä) + marginaali
   zone_register_min_radius_m: 1000
+  l2_explained_min_share: 0.5     # aiemmat ilmoitukset kattavat muutoksesta -> 'seuranta' (ei hankkeen sijainnilla)
+  l2_explained_years: 3           # ilmoitus on voimassa 3 v
+  l2_explained_luc_max_ha: 50     # tätä pienempi erillinen maankäyttömuodon muutos selittää vihjeen
   same_alert_max_gap_days: 180   # taso 2: myöhempi muutos samalla alueella on uusi hälytys
   # Takautuva testi: ilmoituksen oletettu julkaisuviive saapumisesta (Muhos: ~10 pv)
   publish_lag_days: 10

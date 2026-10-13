@@ -353,6 +353,16 @@ Tason 2 periaatteet:
   Myöhempi muutos samalla alueella on uusi hälytys vasta yli 180 päivän päästä.
 - **Tarkkuus:** tason 2 hälytykset ovat todellisia muutoksia, mutta kaikki eivät liity hankkeeseen.
   Ne ovat vihjeitä, jotka tarkistetaan kuvasta.
+- **Prioriteetti (2026-10-13):** tavallinen hakkuuilmoitus ei poista vihjettä eikä laske sen prioriteettia.
+  Hankealueella tavallisena hakkuuna ilmoitettu alue voi jäädä hankkeen vuoksi pysyvästi puuttomaksi, ja silloin
+  kyse on maankäyttömuodon muutoksesta, jonka YVA-tarpeen arvioi viranomainen. Säännöt:
+  - `korkea`: muutokselle ei ole aiempaa ilmoitusta, se osuu hankkeen kokoiseen (≥ 50 ha) maankäyttömuodon
+    muutosten ryhmään, tai se on rekisterin mukaisella hankkeen sijainnilla (korotus `hankkeen_sijainnilla`).
+  - `seuranta`: aiemmat (3 v) tavalliset tai pienet erilliset maankäyttömuodon muutosta koskevat ilmoitukset kattavat
+    ≥ 50 % muutoksesta. Kohde pidetään listalla, ja **taso B** (paljas maa tai rakentaminen jatkuu seuraavalle
+    kasvukaudelle) nostaa sen. Taso B on vielä toteuttamatta, ja se tarvitsee seuraavan kasvukauden dataa.
+  - Testialueilla 13 tason 2 vihjeestä 3 sai prioriteetin `seuranta` (Muhos 1/2025, Vaala 1/2025 ja 2/2025). Hankkeiden omat
+    vihjeet (Muhos 2/2026, Kajaani 2/2026) ovat `korkea`.
 
 ---
 

@@ -3,7 +3,7 @@
 Hälytys on vihje tutkia asiaa, ei väite laittomuudesta. Tekstit pidetään neutraaleina.
 Hälytyksen tietomalli (JSON) on sopimus käyttöliittymälle; kentät:
   id, alue, taso, tyyppi, otsikko, kuvaus, jatkotoimi, tapahtuma_pvm, pinta_ala_ha,
-  pinta_alan_lahde (ilmoitettu|havaittu), korotukset[], hanke{}, todisteet[], geometria (GeoJSON, WGS84),
+  pinta_alan_lahde (ilmoitettu|havaittu), korotukset[], prioriteetti (korkea|seuranta), hanke{}, todisteet[], geometria (GeoJSON, WGS84),
   menetelma, sekä tilasta: tyokalu_nki_ensin, tila, huomio"""
 from __future__ import annotations
 
@@ -108,9 +108,9 @@ def level1(area, decl, projects, p, asof) -> list[dict]:
         out.append({
             "id": f"{area.name}:1:{r.FORESTUSEDECLARATIONNUMBER}",
             "alue": area.name, "taso": 1, "tyyppi": "paperisignaali",
-            "otsikko": f"Metsänkäyttöilmoitus {_fmt_ha(r.ha)} ha hankealueelle ({hanke})",
+            "otsikko": f"Metsänkäyttöilmoitus {_fmt_ha(r.ha)} ha {'hankealueelle' if projects else 'tarkastelualueelle'} ({hanke})",
             "kuvaus": (f"Metsäkeskukseen on {_fmt_d(r.saapui)} saapunut metsänkäyttöilmoitus "
-                       f"{_fmt_ha(r.ha)} ha:n alueelle hankkeen tarkastelualueella. Hakkuun tarkoitus: {tarkoitus}."
+                       f"{_fmt_ha(r.ha)} ha:n alueelle {'hankkeen ' if projects else ''}tarkastelualueella. Hakkuun tarkoitus: {tarkoitus}."
                        f"{vaihe} Ilmoitus on hakkuuaikomus, eikä se kerro, onko hakkuu toteutunut tai "
                        f"onko toimenpiteelle tarvittavat luvat."),
             "jatkotoimi": ("Selvitä, liittyykö ilmoitus hankkeeseen ja onko hankkeen ympäristövaikutusten "
@@ -118,6 +118,7 @@ def level1(area, decl, projects, p, asof) -> list[dict]:
             "tapahtuma_pvm": str(r.saapui.date()),
             "pinta_ala_ha": round(float(r.ha), 1), "pinta_alan_lahde": "ilmoitettu",
             "korotukset": kor + (["maankayttomuodon_muutos"] if luc else []),
+            "prioriteetti": "korkea",
             "hanke": projects, "geometria": _wgs(r.geometry, decl.crs),
             "todisteet": [{"lahde": "Suomen metsäkeskus, metsänkäyttöilmoitukset (CC BY 4.0)",
                            "tunniste": r.FORESTUSEDECLARATIONNUMBER, "url": METSAKESKUS_KARTTA,
@@ -165,9 +166,7 @@ def project_zone(area, decl, projects, p, asof=None):
     """Hankevyöhyke: maankäyttömuodon muutosta koskevat ilmoitusryhmät + puskuri ja rekisterin
     sijainti (ympyrä, jonka ala vastaa hankkeen pinta-alaa, + marginaali). Herkkä tunnistus
     (taso 2) on perusteltu vain täällä: muualla se hälyttäisi tavallisista avohakkuista."""
-    from shapely.geometry import Point
     from shapely.ops import unary_union
-    from pyproj import Transformer
 
     parts = []
     # Vain riittävän suuret maankäyttömuodon muutokset: pienet (tontit, tiet) levittäisivät vyöhykkeen
@@ -176,16 +175,26 @@ def project_zone(area, decl, projects, p, asof=None):
     luc = decl[decl.apply(lambda r: _is_luc(r, p) and r.ha >= p["l1_luc_min_ha"], axis=1)] if len(decl) else decl
     if len(luc):
         parts.append(luc.union_all().buffer(p["zone_buffer_m"]))
+    parts += register_sites(area, projects, p["zone_register_margin_m"], p["zone_register_min_radius_m"])
+    if not parts:
+        return None
+    return unary_union(parts).intersection(box(*area.bbox))
+
+
+def register_sites(area, projects, margin_m: float = 0, min_radius_m: float = 0) -> list:
+    """Hankkeiden sijainnit datakeskusrekisteristä: ympyrä, jonka ala vastaa hankkeen pinta-alaa (+ marginaali)."""
+    from pyproj import Transformer
+    from shapely.geometry import Point
+
     tr = Transformer.from_crs(4326, area.crs, always_xy=True)
+    out = []
     for pr in projects:
         if pr.get("lat") is None:
             continue
         x, y = tr.transform(pr["lon"], pr["lat"])
         r = np.sqrt((pr["pinta_ala_ha"] or 0) * 1e4 / np.pi)
-        parts.append(Point(x, y).buffer(max(r + p["zone_register_margin_m"], p["zone_register_min_radius_m"])))
-    if not parts:
-        return None
-    return unary_union(parts).intersection(box(*area.bbox))
+        out.append(Point(x, y).buffer(max(r + margin_m, min_radius_m)))
+    return out
 
 
 def level2(area, decl, projects, p, asof) -> list[dict]:
@@ -203,8 +212,33 @@ def level2(area, decl, projects, p, asof) -> list[dict]:
     for cl in patch_clusters(m, tr, p["l2_min_ha"]):
         ha, geom = cl["ha"], cl["geom"]
         first = pd.Timestamp("1970-01-01") + pd.Timedelta(days=int(np.nanmin(conf[cl["mask"]])))
-        out.append(_level2_alert(area, projects, p, ha, geom, first))
+        explained = _explaining(decl, geom, first, p)
+        on_site = any(site.intersects(geom) for site in register_sites(area, projects))
+        out.append(_level2_alert(area, projects, p, ha, geom, first, explained, on_site))
     return out
+
+
+def _explaining(decl, geom, first, p) -> gpd.GeoDataFrame | None:
+    """Aiemmat ilmoitukset, jotka selittävät muutoksen: ne kattavat vähintään l2_explained_min_share
+    muutoksesta, saapuivat ennen ensimmäistä vahvistusta ja olivat voimassa (3 v). Selittäviä ovat
+    tavalliset hakkuut ja pienet, erilliset maankäyttömuodon muutokset (tontti, tie, maa-ainesalue).
+    Hankkeen kokoinen maankäyttömuodon muutosten ryhmä (>= l2_explained_luc_max_ha) ei selitä,
+    koska juuri sen toteutumista seurataan."""
+    first = pd.Timestamp(first, tz="UTC")
+    prior = decl[(decl.saapui <= first) & (decl.saapui >= first - pd.DateOffset(years=p["l2_explained_years"]))]
+    prior = prior[prior.intersects(geom)]
+    if prior.empty:
+        return None
+    luc_all = decl[decl.apply(lambda r: _is_luc(r, p), axis=1)]
+    big = [g.union_all() for g in groups(luc_all, config.params()["cluster"]["buffer_m"])
+           if g.union_all().area / 1e4 >= p["l2_explained_luc_max_ha"]]
+    project_scale = prior.apply(lambda r: _is_luc(r, p) and any(b.intersects(r.geometry) for b in big), axis=1)
+    if project_scale.any():
+        return None
+    explaining = prior[~project_scale]
+    if explaining.union_all().intersection(geom).area / geom.area >= p["l2_explained_min_share"]:
+        return explaining
+    return None
 
 
 def patch_clusters(mask: np.ndarray, transform, min_cluster_ha: float) -> list[dict]:
@@ -238,9 +272,22 @@ def patch_clusters(mask: np.ndarray, transform, min_cluster_ha: float) -> list[d
     return out
 
 
-def _level2_alert(area, projects, p, ha, geom, first) -> dict:
+def _level2_alert(area, projects, p, ha, geom, first, explained=None, on_site=False) -> dict:
     hanke = projects[0]["nimi"] if projects else area.name
     vaihe = f" Hankkeen vaihe datakeskusrekisterissä: {projects[0]['vaihe_teksti']}." if projects else ""
+    selitys, todisteet = "", []
+    if explained is not None:
+        luc = explained.apply(lambda r: _is_luc(r, p), axis=1).any()
+        laji = "pientä maankäyttömuodon muutosta koskeva" if luc else "tavallinen"
+        selitys = (f" Muutoksen alueelle on jo aiemmin ({_fmt_d(explained.saapui.max())}) tehty {laji} "
+                   f"metsänkäyttöilmoitus. Jos alue kuitenkin jää hankkeen vuoksi pysyvästi puuttomaksi, "
+                   f"kyse on maankäyttömuodon muutoksesta. ")
+        selitys += ("Muutos on hankkeen sijainnilla datakeskusrekisterin mukaan, joten prioriteetti on korkea."
+                    if on_site else
+                    "Kohdetta seurataan: prioriteetti nousee, jos alue jää paljaaksi tai sille rakennetaan.")
+        todisteet = [{"lahde": "Suomen metsäkeskus, metsänkäyttöilmoitukset (CC BY 4.0)", "tunniste": n,
+                      "url": METSAKESKUS_KARTTA, "kuvaus": f"aiempi ilmoitus {_fmt_ha(h)} ha, saapui {_fmt_d(s)}"}
+                     for n, h, s in zip(explained.FORESTUSEDECLARATIONNUMBER, explained.ha, explained.saapui)]
     return {
         "id": f"{area.name}:2:{first.date()}",
         "alue": area.name, "taso": 2, "tyyppi": "ensimmaiset_merkit",
@@ -253,18 +300,23 @@ def _level2_alert(area, projects, p, ha, geom, first) -> dict:
                        "selvitä, liittyykö se hankkeeseen ja onko hankkeen YVA kesken."),
         "tapahtuma_pvm": str(first.date()),
         "pinta_ala_ha": round(ha, 1), "pinta_alan_lahde": "havaittu",
-        "korotukset": _escalations(projects, p),
+        "korotukset": _escalations(projects, p) + (["hankkeen_sijainnilla"] if on_site else []),
+        "prioriteetti": "seuranta" if explained is not None and not on_site else "korkea",
         "hanke": projects, "geometria": _wgs(geom.simplify(10), area.crs),
         "todisteet": [{"lahde": "Sentinel-2 ja Sentinel-1 (Copernicus), oma muutostunnistus",
                        "tunniste": "muutos.tif / herkka_vahvistus_pvm", "url": None,
-                       "kuvaus": "herkkä vahvistus hankevyöhykkeellä, ks. menetelmä"}],
+                       "kuvaus": "herkkä vahvistus hankevyöhykkeellä, ks. menetelmä"}] + todisteet,
         "menetelma": (f"Taso 2: herkkä vahvistus (S2 z > {config.params()['change']['sensitive']['z_threshold']}, "
                       f"S1 z > {config.params()['change']['sensitive']['s1_z_threshold']}, pysyvyysehdot kuten "
                       f"tavallisesti) hankevyöhykkeellä (maankäyttömuodon muutosta koskevat ilmoitukset "
                       f">= {p['l1_luc_min_ha']} ha + {p['zone_buffer_m']} m ja datakeskusrekisterin sijainti). "
                       f"Laikut >= {config.params()['cluster']['min_area_ha']} ha ryhmitellään "
                       f"{config.params()['cluster']['buffer_m']} m:n etäisyydellä; ryhmä >= {p['l2_min_ha']} ha / "
-                      f"{p['l2_window_days']} pv."),
+                      f"{p['l2_window_days']} pv. Prioriteetti 'seuranta', jos aiemmat ilmoitukset ({p['l2_explained_years']} v; "
+                      f"tavalliset hakkuut ja erilliset alle {p['l2_explained_luc_max_ha']} ha:n maankäyttömuodon "
+                      f"muutokset) kattavat ≥ {p['l2_explained_min_share']:.0%} muutoksesta, muutos ei osu "
+                      f"hankkeen kokoiseen maankäyttömuodon muutosten ryhmään eikä rekisterin mukaiselle "
+                      f"hankkeen sijainnille."),
     }
 
 
@@ -330,6 +382,7 @@ def _level4_group(area, luc, projects, p, asof, buf, crs) -> list[dict]:
             "tapahtuma_pvm": str(pd.Timestamp(asof).date()) if lahde == "havaittu" else str(luc.saapui.max().date()),
             "pinta_ala_ha": round(float(ha), 1), "pinta_alan_lahde": lahde,
             "korotukset": _escalations(projects, p) + (["ylittaa_200ha"] if ylittaa else []),
+            "prioriteetti": "korkea",
             "hanke": projects, "geometria": _wgs(union, crs),
             "todisteet": [{"lahde": "Suomen metsäkeskus, metsänkäyttöilmoitukset (CC BY 4.0)",
                            "tunniste": n, "url": METSAKESKUS_KARTTA, "kuvaus": f"{_fmt_ha(h)} ha, saapui {_fmt_d(s)}"}
@@ -389,7 +442,7 @@ def run(area_name: str, asof: str | None = None) -> list[dict]:
     # Kun havaittu muutos on jo tasolla 4, "ensimmäiset merkit" eivät ole enää uutinen
     l2 = [] if any(a["pinta_alan_lahde"] == "havaittu" for a in l4) else level2(area, decl, projects, p, today)
     alerts = level1(area, decl, projects, p, today) + l2 + l4
-    alerts.sort(key=lambda a: (-a["taso"], a["tapahtuma_pvm"]))
+    alerts.sort(key=lambda a: (a["prioriteetti"] == "seuranta", -a["taso"], a["tapahtuma_pvm"]))
 
     if asof is None:
         from . import state
@@ -400,7 +453,8 @@ def run(area_name: str, asof: str | None = None) -> list[dict]:
         (area.out_dir / "halytykset.json").write_text(json.dumps(alerts, ensure_ascii=False, indent=1))
     for a in alerts:
         kor = f"  [{', '.join(a['korotukset'])}]" if a["korotukset"] else ""
-        log.info("taso %d  %s  %s%s", a["taso"], a["tapahtuma_pvm"], a["otsikko"], kor)
+        prio = "  (seuranta)" if a["prioriteetti"] == "seuranta" else ""
+        log.info("taso %d  %s  %s%s%s", a["taso"], a["tapahtuma_pvm"], a["otsikko"], kor, prio)
     return alerts
 
 
@@ -417,5 +471,5 @@ def backtest(area_name: str, start: str, end: str, step_days: int = 7) -> pd.Dat
     finally:
         lg.setLevel(level)
     rows = [{"ensimmainen_ajo": d, "taso": a["taso"], "tapahtuma": a["tapahtuma_pvm"], "otsikko": a["otsikko"],
-             "korotukset": ",".join(a["korotukset"])} for d, a in first.values()]
+             "korotukset": ",".join(a["korotukset"]), "prioriteetti": a["prioriteetti"]} for d, a in first.values()]
     return pd.DataFrame(rows).sort_values(["ensimmainen_ajo", "taso"]) if rows else pd.DataFrame()
