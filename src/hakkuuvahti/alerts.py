@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import logging
+import warnings
 from datetime import date
 
 import geopandas as gpd
@@ -111,6 +112,38 @@ def permit_note(perm, zone, p) -> str:
             "tai ilmoitusta valmistelevista toimenpiteistä ole: sen voi tarkistaa kunnan rakennusvalvonnasta.")
 
 
+def _was_forest(area, pts: gpd.GeoDataFrame, p) -> list[bool | None]:
+    """Oliko luvan kohta metsää ennen lupapäätöstä: edeltävän kesän mediaani 30 m:n säteellä,
+    NDVI >= l1b_forest_ndvi ja BSI <= l1b_forest_bsi. Metsämaski ei riitä (Vaalan heinittynyt kenttä on
+    maskissa metsää), eikä pelkkä NDVI (heinikko on kesällä yhtä vihreä: NDVI 0,61 vs. metsä 0,8). None = ei tietoa."""
+    from rasterio.transform import rowcol
+
+    from . import pysyvyys
+    from .change import read_band
+
+    tif = area.out_dir / "muutos.tif"
+    if not tif.exists():
+        return [None] * len(pts)
+    _, tr = read_band(tif, "metsa")
+    months = config.params()["seasons"]["summer"]
+    r_px = max(1, int(round(30 / config.params()["grid"]["resolution"])))
+    out = []
+    for r in pts.itertuples():
+        s = pysyvyys.summer(area.name, r.pvm.year - 1 if r.pvm.month <= max(months) else r.pvm.year)
+        if s is None:
+            out.append(None)
+            continue
+        i, j = rowcol(tr, r.geometry.x, r.geometry.y)
+        w = np.s_[max(0, i - r_px):i + r_px + 1, max(0, j - r_px):j + r_px + 1]
+        with warnings.catch_warnings():
+            warnings.simplefilter("ignore", RuntimeWarning)
+            nd = float(np.nanmedian(s[0][w])) if s[0][w].size else np.nan
+            bs = float(np.nanmedian(s[1][w])) if s[1][w].size else np.nan
+        out.append(None if np.isnan(nd) or np.isnan(bs)
+                   else nd >= p["l1b_forest_ndvi"] and bs <= p["l1b_forest_bsi"])
+    return out
+
+
 def level1b(area, perm, decl, projects, p, asof) -> list[dict]:
     """Taso 1 (lupasignaali): tarkastelualueelle kirjattu rakentamislupa. Kajaanissa luvat (6/2025)
     olivat Ryhdissä viimeistään 9/2025, noin 5 kk ennen maankäyttömuodon muutosta koskevaa
@@ -136,6 +169,17 @@ def level1b(area, perm, decl, projects, p, asof) -> list[dict]:
                                   for r in grp.itertuples()}))
         on_site = any(site.intersects(grp.union_all()) for site in register_sites(area, projects))
         in_zone = zone is not None and grp.union_all().intersects(zone)
+        forest = _was_forest(area, grp, p)
+        known = [f for f in forest if f is not None]
+        # Seuranta, jos kaikki tunnetut kohdat olivat jo avointa maata: rakentamista, mutta ei metsän muuttamista
+        open_land = bool(known) and not any(known)
+        if not known:
+            maa = " Luvan kohdan maanpeitettä ennen päätöstä ei voitu arvioida."
+        elif open_land:
+            maa = (" Luvan kohdat olivat jo ennen päätöstä avointa maata (Sentinel-2, kesän NDVI ja BSI), joten kyse ei "
+                   "todennäköisesti ole metsän muuttamisesta; prioriteetti on seuranta.")
+        else:
+            maa = (f" Luvan kohdista {sum(known)}/{len(known)} oli ennen päätöstä metsää (Sentinel-2, kesän NDVI ja BSI).")
         out.append({
             "id": f"{area.name}:1b:{anchor}",
             "alue": area.name, "taso": 1, "tyyppi": "lupasignaali",
@@ -143,15 +187,16 @@ def level1b(area, perm, decl, projects, p, asof) -> list[dict]:
             "kuvaus": (f"Rakennetun ympäristön tietojärjestelmään (Ryhti) on kirjattu hankkeen tarkastelualueelle {len(grp)} "
                        f"rakentamislupaa, yhteensä noin {_fmt_ha(m2)} m² kerrosalaa. Päätökset {_fmt_d(grp.pvm.min())}–"
                        f"{_fmt_d(grp.pvm.max())}; toimenpiteet: {lajit}.{vaihe} Avoimesta luokituksesta ei näe "
-                       f"rakennusten tarkkaa käyttötarkoitusta, eikä lupa kerro, onko rakentaminen alkanut."),
+                       f"rakennusten tarkkaa käyttötarkoitusta, eikä lupa kerro, onko rakentaminen alkanut.{maa}"),
             "jatkotoimi": ("Lupapäätökset ovat julkisia asiakirjoja: pyydä ne kunnan rakennusvalvonnasta. Selvitä, "
                            "liittyvätkö luvat hankkeeseen ja missä vaiheessa hankkeen YVA-menettely oli lupapäätösten aikaan."),
             "tapahtuma_pvm": str(grp.pvm.min().date()),
             "pinta_ala_ha": None, "pinta_alan_lahde": "ilmoitettu",
             "korotukset": kor + (["hankkeen_sijainnilla"] if on_site else [])
                           + (["hankevyohykkeella"] if in_zone else [])
-                          + (["maisemaa_muuttava_toimenpide"] if landscape else []),
-            "prioriteetti": "korkea",
+                          + (["maisemaa_muuttava_toimenpide"] if landscape else [])
+                          + (["metsamaalla"] if known and any(known) else []),
+            "prioriteetti": "seuranta" if open_land else "korkea",
             "hanke": projects, "geometria": _wgs(grp.union_all().buffer(25), area.crs),
             "todisteet": [{"lahde": "Ryhti, rakentamisluvat (Syke, CC BY 4.0)", "tunniste": None, "url": RYHTI_URL,
                            "kuvaus": f"päätös {_fmt_d(r.pvm)}, {ACTION.get(r.toimenpide, r.toimenpide)}, "
@@ -160,7 +205,9 @@ def level1b(area, perm, decl, projects, p, asof) -> list[dict]:
             "menetelma": (f"Taso 1 (lupasignaali): Ryhdin rakentamisluvat tarkastelualueella, päätös {p['l1_from']} alkaen; "
                           f"luokka {p['l1b_classes']} ja toimenpide {p['l1b_actions']}, tai toimenpide {p['l1b_any_actions']}. "
                           f"Luvat ryhmitellään {config.params()['cluster']['buffer_m']} m:n etäisyydellä; ryhmä ≥ "
-                          f"{p['l1b_min_m2']} m² kerrosalaa tai maisemaa muuttava toimenpide. Takautuvassa testissä lupa "
+                          f"{p['l1b_min_m2']} m² kerrosalaa tai maisemaa muuttava toimenpide. Prioriteetti seuranta, jos kaikki "
+                          f"kohdat olivat päätöstä edeltävänä kesänä avointa maata (30 m säteellä ei NDVI ≥ "
+                          f"{p['l1b_forest_ndvi']} ja BSI ≤ {p['l1b_forest_bsi']}). Takautuvassa testissä lupa "
                           f"oletetaan tunnetuksi Ryhdin muokkausaikaleimasta (myöhäisin mahdollinen)."),
         })
     return out

@@ -453,8 +453,13 @@ Kalibrointi testialueilla:
      |---|---|---|
      | Kajaani | **10.9.2025** (16 lupaa, 9 185 m²) | 5 kk ennen hakkuuilmoitusta |
      | Muhos | 13.5.2026 (2 lupaa, 2 725 m², 5 km raivauksesta) | todennäköisesti ei liity hankkeeseen |
-     | Vaala | 17.6.2026 (1 lupa, 1 722 m², 1 km rekisterin sijainnista) | tarkistettava |
+     | Vaala | 17.6.2026 (1 lupa, 1 722 m², 1 km rekisterin sijainnista) | ortokuva: heinittynyt avoin kenttä, ei metsää eikä muutosta → seuranta |
      | Puolanka | – | |
+
+     **Maanpeite luvan kohdalla:** luvan kohta katsotaan metsäksi, jos edeltävän kesän mediaani 30 m:n säteellä on
+     NDVI ≥ 0,70 ja BSI ≤ −0,15. Jos kaikki kohdat olivat avointa maata, prioriteetti on `seuranta`, ja metsään
+     osuneet luvat saavat korotuksen `metsamaalla`. Metsämaski ei riitä, koska Vaalan kenttä on maskissa 100 % metsää.
+     Pelkkä NDVI ei myöskään riitä, koska heinikon NDVI on 0,61. Tulokset: Kajaani `korkea`, Vaala ja Muhos `seuranta`.
 
 ---
 

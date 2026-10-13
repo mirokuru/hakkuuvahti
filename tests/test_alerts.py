@@ -123,3 +123,17 @@ def test_level1b_groups_permits_and_applies_thresholds():
                    for a in out)
     assert kinds == [("lupasignaali", 1, True), ("lupasignaali", 2, False)]
     assert all("kiinteist" not in json.dumps(a) for a in out)
+
+
+def test_level1b_on_open_land_is_followup(monkeypatch):
+    perm = _permits([
+        {"xy": (1000, 1000), "pvm": "2025-06-04", "luokka": "02", "toimenpide": "01", "ala": 1500.0, "avain": "a"},
+        {"xy": (1100, 1000), "pvm": "2025-06-04", "luokka": "02", "toimenpide": "01", "ala": 1500.0, "avain": "b"},
+    ])
+    decl = _decl([_row("x", 1, [1], box(9900, 9900, 9950, 9950))])
+    area = _Area()
+    area.crs = "EPSG:3067"
+    for forest, prio in (([False, False], "seuranta"), ([True, None], "korkea"), ([None, None], "korkea")):
+        monkeypatch.setattr(alerts, "_was_forest", lambda *a, f=forest: f)
+        (out,) = alerts.level1b(area, perm, decl, [], P, "2026-01-01")
+        assert out["prioriteetti"] == prio

@@ -83,6 +83,8 @@ alerts:
   l1b_actions: ["01", "02"]       # uusi rakennus, laajentaminen
   l1b_any_actions: ["08"]         # maisemaa muuttava toimenpide: mikä tahansa luokka
   l1b_min_m2: 1000                # ryhmän kerrosala vähintään
+  l1b_forest_ndvi: 0.70           # luvan kohta metsää ennen päätöstä (Kajaani 0,81-0,86; Vaalan kenttä 0,61)
+  l1b_forest_bsi: -0.15           # ja maaperä ei näy (Kajaani -0,30...-0,40; Vaalan kenttä -0,07)
   # Taso 4: YVA-kynnys (YVA-laki 252/2017 liite 1 kohta 2 f: > 200 ha)
   l4_approach_ha: 150
   l4_threshold_ha: 200
