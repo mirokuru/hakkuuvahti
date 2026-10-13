@@ -314,7 +314,7 @@ prioriteettia. Sen olemassaolo hankealueella on kuitenkin oma, varhaisin **häly
 | **2** | Ensimmäiset merkit | Hankealueella vahvistettua muutosta ≥ 2–5 ha. Kynnykset matalammat, koska alue on tunnettu hanke. |
 | **3** | Laaja raivaus (A) | ≥ 50 ha tai > 20 ha/kk |
 | **4** | YVA-kynnys lähestyy | Hankealueella kumulatiivisesti (24 kk) ≥ 150 ha ilmoitettua tai havaittua; ylittää, jos ≥ 200 ha |
-| **B** | Maankäytön muutos vahvistettu | Paljas maa tai rakentaminen jatkuu seuraavalle kasvukaudelle |
+| **B** | Maankäytön muutos vahvistettu | Paljas maa tai rakentaminen jatkuu seuraavalle kasvukaudelle (toteutettu, ks. alla) |
 
 - **Korotus:** hankkeen YVA on rekisterin mukaan kesken (`esiselvitys`, `kaavoitus`, `yva_vireilla`).
 - **Lähde erotellaan:** taso 4 kertoo, onko pinta-ala *ilmoitettua* (aikomus) vai *havaittua* (toteutunut).
@@ -363,6 +363,46 @@ Tason 2 periaatteet:
     kasvukaudelle) nostaa sen. Taso B on vielä toteuttamatta, ja se tarvitsee seuraavan kasvukauden dataa.
   - Testialueilla 13 tason 2 vihjeestä 3 sai prioriteetin `seuranta` (Muhos 1/2025, Vaala 1/2025 ja 2/2025). Hankkeiden omat
     vihjeet (Muhos 2/2026, Kajaani 2/2026) ovat `korkea`.
+
+
+### Taso B toteutettu (2026-10-13)
+`pysyvyys.py` + `alerts.level_b` (tietomallissa `taso: 5`, `tyyppi: pysyva_muutos`). Hankevyöhykkeen
+vahvistettu muutoslaikku (≥ 2 ha) arvioidaan kesän (6–8) lumettomien havaintojen mediaanista:
+- **Paljas:** ≥ 50 % laikusta NDVI < 0,25 ja BSI > 0,10, mikä tahansa kesä muutoksen jälkeen.
+- **Ei palautumista:** toisena kesänä laikun NDVI-mediaani < 0,40 ja nousua alle 0,02.
+- Vain pikselit, jotka olivat edeltävänä kesänä metsää (NDVI ≥ 0,6). Ilman tätä B hälytti jo
+  rakennetuista kentistä, jotka metsämaski luokittelee metsäksi (sähköasema Muhoksella, teollisuuskenttä Vaalassa).
+- Seurattava tason 2 vihje nousee korkeaksi (`pysyva_muutos`), kun sama alue saa tason B.
+
+Kalibrointi testialueilla:
+- Tavalliset 2025 avohakkuut: NDVI p50 0,58 ensimmäisenä kesänä ja 0,66–0,72 toisena. Yksikään ei ollut paljas.
+- Muhoksen ja Kajaanin raivaukset 2026: ensimmäisenä kesänä NDVI 0,45–0,55, paljasta 0–8 %. Niitä ei vielä
+  erota avohakkuusta. Ratkaisu tulee kesällä 2027, tai aiemmin, jos alueella aloitetaan maanrakennus.
+- Testialueilla tasoa B ei nyt ole. **Positiivinen validointi puuttuu:** se tehdään hankelistan rakenteilla
+  olevilla hankkeilla, joissa metsää on raivattu ja rakennettu 2024–2025.
+- Tiedossa oleva heikkous: karu hiekkamaa ja maanmuokkaus hidastavat vihertymistä (Vaalassa
+  vyöhykkeen ulkopuolella NDVI 0,3 kahtena kesänä). Siksi teksti kehottaa tarkistamaan ortokuvasta.
+
+### Ideoita lainsäädännöstä (Yle 10.10.2026, "Googlen Muhos-hakkuissa on noussut esiin monta eri lakipykälää")
+1. **Metsälakia ei sovelleta asemakaava-alueilla** (paitsi maa- ja metsätalousalueilla) eikä alueilla, joilla on
+   toimenpiderajoitus asemakaavan laatimiseksi. Siellä metsänkäyttöilmoitusta ei tehdä, joten taso 1 on
+   sokea. Puiden kaato on silloin rakentamislain 109 §:n valmisteleva toimenpide, josta ilmoitetaan kunnan
+   rakennusvalvontaan. → Lisätään kaavatieto (Ryhti: asemakaavat ja toimenpiderajoitukset). Vahvistettu muutos
+   asemakaava-alueella ilman metsänkäyttöilmoitusta saa oman korotuksen ja jatkotoimen ("kysy rakennusvalvonnalta
+   valmistelevien toimenpiteiden ilmoitusta").
+2. **Rakentamislain 109 § ilmoitukset** (kaivaminen, louhinta, puiden kaato) ovat uusi paperisignaali, jos ne ovat
+   saatavilla (Lupapiste / Ryhti / kuntien kuulutukset). Selvitettävä.
+3. **LVV:n kanta:** datakeskushankkeessa hakkuita ei käytännössä voi tehdä pelkästään metsälakiin vedoten. Tämä
+   tukee periaatetta, ettei tavallinen hakkuuilmoitus laske hankealueen vihjettä (prioriteetti `seuranta`).
+4. **Pinta-alan tarkkuus YVA-kynnyksen kohdalla:** Yle kertoo Kajaanissa hieman alle 200 ha ja Muhoksella noin 330 ha.
+   Työkalu ilmoitti havaituksi 222 ha ja 434 ha. Havaittu ala lasketaan ilmoitusalueilta + 400 m puskuri, ja se
+   sisältää myös muuta muutosta. Kynnyksen kohdalla tarvitaan konservatiivinen arvio (vain ilmoitusalueen sisältä
+   ilman puskuria) ja vaihteluväli, jotta "ylittää 200 ha" ei perustu yliarvioon. → Korjattava tasolla 4.
+   Tarkistus 2026-10-13: puskurin poisto ei selitä eroa. Ilmoitusalueiden sisältä (puskuri 0 m) löytyy Muhos 451 ha
+   (ilmoitettu yhteensä 541 ha) ja Kajaani 223 ha (ilmoitettu 306 ha). Selvitettävä: julkisten lukujen ajankohta,
+   10 m pikselien reunavaikutus ja onko mukana lievempiä muutoksia (harvennus, ajourat). Validoidaan ortokuvaa vasten.
+5. Muhoksella ja Kajaanissa on julkisesti sama kysymys kuin työkalun tasoissa 4 ja B: onko kyse yhtenäisestä
+   alueesta, ja onko muutos pysyvä. Näistä kahdesta tulee hyvä kuvaus käyttäjille ("miten luet hälytyksen").
 
 ---
 

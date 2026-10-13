@@ -95,5 +95,15 @@ alerts:
   l2_explained_years: 3           # ilmoitus on voimassa 3 v
   l2_explained_luc_max_ha: 50     # tätä pienempi erillinen maankäyttömuodon muutos selittää vihjeen
   same_alert_max_gap_days: 180   # taso 2: myöhempi muutos samalla alueella on uusi hälytys
+  # Taso B: pysyvä muutos (pysyvyys.py). Kalibrointi 2026-10-13: tavalliset avohakkuut (Muhos, Kajaani,
+  # Vaala, Puolanka 2025) toisena kesänä NDVI p50 0,5-0,7, nousu +0,04-0,10; paljaita (alle 0,25) ei yhtään.
+  b:
+    bare_ndvi: 0.25               # paljas maa, tie, piha tai rakennus
+    bare_bsi: 0.10                # ja maaperä näkyy (erottaa veden ja varjon)
+    bare_share: 0.5               # osuus laikun pikseleistä
+    low_ndvi: 0.40                # ei palautumista: toisena kesänä yhä tätä alempi
+    min_recovery: 0.02            # ja nousua edellisestä kesästä alle tämän
+    pre_ndvi: 0.6                 # muutosta edeltävänä kesänä metsää (muuttumaton metsä p10 0,55-0,71)
+    min_ha: 2
   # Takautuva testi: ilmoituksen oletettu julkaisuviive saapumisesta (Muhos: ~10 pv)
   publish_lag_days: 10
