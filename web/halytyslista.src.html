@@ -247,6 +247,7 @@ section.guide h2 { font-size: 26px; font-weight: 600; }
 
     <main class="list" id="list">
       <section class="situ" id="situlist" hidden></section>
+      <section class="situ" id="quietlist" hidden></section>
       <div class="listhead"><h2>Hälytykset</h2><span class="eyebrow" id="listcount"></span></div>
       <div class="empty" id="empty">Hälytyksiä ladataan sivun tietokannasta. Kun Hakkuuvahti analysoi uuden alueen, sen hälytykset ilmestyvät tähän.</div>
       <div class="cards" id="cards"></div>
@@ -544,6 +545,14 @@ function renderList() {
   else if (state.loaded && !vis.length) empty.replaceChildren("Mikään hälytys ei vastaa valintoja. ", el("button", { type: "button", class: "chip", onclick: () => { state.f = { prio: "all", level: "all", st: "all", q: "" }; document.getElementById("q").value = ""; render(); } }, "Näytä kaikki"));
   const cards = document.getElementById("cards");
   keepDrafts(cards, () => cards.replaceChildren(...vis.map(([id, a]) => card(id, a, false))));
+  const quiet = [...state.kohteet.values()].filter(k => !byArea.has(k.alue)).sort((a, b) => (a.nimi || a.alue).localeCompare(b.nimi || b.alue, "fi"));
+  const ql = document.getElementById("quietlist");
+  ql.hidden = !quiet.length;
+  ql.replaceChildren(el("h2", { text: "Tarkastetut alueet ilman hälytyksiä" }),
+    el("p", { class: "small", text: "Alueet on analysoitu, mutta niistä ei ole nyt hälytyksiä. Kohdenäkymässä näkyvät kuvat ja takautuva aikajana." }),
+    el("ul", { class: "ev" }, quiet.map(k => el("li", {},
+      el("a", { href: siteHash(k.alue), text: k.nimi || k.alue }),
+      el("span", { class: "src", text: [k.kunta, k.vaihe].filter(Boolean).join(" · ") })))));
 }
 
 // ---------------------------------------------------------------- kohdenäkymä
@@ -717,7 +726,7 @@ function renderSite() {
     back,
     el("div", { class: "eyebrow", text: [k?.kunta || h?.kunta, k?.vaihe || h?.vaihe_teksti ? `vaihe: ${k?.vaihe || h?.vaihe_teksti}` : null, k?.vyohyke_ha ? `hankevyöhyke ${fmtHa(k.vyohyke_ha)} ha` : null].filter(Boolean).join(" · ") }),
     el("h1", { text: name }),
-    el("p", { class: "lead", text: `${alerts.length} voimassa olevaa hälytystä, joista ${high} korkealla prioriteetilla. Aikajana näyttää, milloin kukin hälytys olisi syntynyt, jos työkalu olisi ajettu kahden viikon välein vuoden 2025 alusta.` }),
+    el("p", { class: "lead", text: `${alerts.length ? `${alerts.length} voimassa olevaa hälytystä, joista ${high} korkealla prioriteetilla.` : "Ei voimassa olevia hälytyksiä."} Aikajana näyttää, milloin kukin hälytys olisi syntynyt, jos työkalu olisi ajettu kahden viikon välein vuoden 2025 alusta.` }),
     el("div", { class: "links" },
       kp ? el("a", { href: kp, target: "_blank", rel: "noopener", text: "Näytä kartalla (MML Karttapaikka)" }) : null,
       (k?.rekisteri_url || h?.rekisteri_url) ? el("a", { href: k?.rekisteri_url || h?.rekisteri_url, target: "_blank", rel: "noopener", text: "Hanke datakeskusrekisterissä" }) : null),
