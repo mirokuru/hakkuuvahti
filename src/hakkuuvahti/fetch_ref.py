@@ -13,6 +13,9 @@ import requests
 
 from . import config
 
+# Suuret Natura-alueet (esim. Perämeren saaristo) ylittävät GDAL:n GeoJSON-kohteen oletusrajan (200 Mt)
+os.environ.setdefault("OGR_GEOJSON_MAX_OBJ_SIZE", "0")
+
 log = logging.getLogger(__name__)
 TIMEOUT = 300
 PAGE = 5000
