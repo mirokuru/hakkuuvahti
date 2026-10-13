@@ -415,6 +415,25 @@ Kalibrointi testialueilla:
    - Lupavaatimukset riippuvat myös kunnan rakennusjärjestyksestä (RakL 42 § 2 mom.). Sähköaseman ulkokenttä tai
      muuntamo ei välttämättä tarvitse rakentamislupaa, mutta rakennukset tarvitsevat, ja kaavan vastainen sijainti
      edellyttää poikkeamislupaa.
+7. **Ryhti selvitetty (2026-10-13).** Avoimet rajapinnat ovat maksuttomia, ilman avainta, CC BY 4.0 ja päivittyvät kerran vuorokaudessa:
+   `https://paikkatiedot.ymparisto.fi/geoserver/{ryhti_plan|ryhti_permit|ryhti_building}/ogc/features/v1`.
+   - **Kaavat (`ryhti_plan`):** vain Etelä- ja Pohjois-Savo. Muhos, Kajaani ja Vaala: 0 kaavaa. Toimenpiderajoitukset ovat
+     vasta suunnitteilla. Kaavatietoa ei siis saa Ryhdistä ennen kuin kunnat toimittavat sen (velvollisuus 2029).
+     Vaihtoehdot selvitettävä myöhemmin (kuntien omat WFS-palvelut).
+   - **Rakentamisluvat (`ryhti_permit/open_permit_building`): koko Suomi, rakennuskohtaisesti.** Sisältää pisteen,
+     päätöspäivän, karkean luokan (`avoin_rakennusluokitus`: 02 = toimisto-, tuotanto-, yhdyskuntatekniikan tai muut),
+     toimenpiteen (01 uusi … 08 maisemaa muuttava toimenpide), tilan (1 suunniteltu … 5 valmistunut), kerrosalan
+     ja muokkausaikaleiman. Mukana on kiinteistötunnus, jota **ei julkaista** (PLAN §9).
+   - **Kajaani-Otanmäki:** 17 uuden rakennuksen lupaa luokassa 02, päätetty 4.–17.6.2025 (13 × 607 m² ja muita),
+     tila "suunniteltu". Kaikki ovat 1/2026 maankäyttömuodon muutosta koskevan ilmoituksen alueella, ja alue on nyt raivattu.
+     Ryhdissä viimeistään 5.9.2025. **Paperisignaali olisi tullut noin 5 kk ennen hakkuuilmoitusta ja 9 kk ennen
+     A-tasoa.** Avoimesta luokasta ei näe, mitä rakennukset ovat.
+   - **Muhos:** hankevyöhykkeellä ei ole luokan 02 lupia, lähin on 1,4 km:n päässä. Raivaus ilman Ryhdissä näkyvää
+     rakentamislupaa on myös tieto. Siitä seuraa jatkotoimi "kysy rakennusvalvonnalta valmistelevien toimenpiteiden ilmoitusta".
+   - Viive päätöksestä Ryhdin aikaleimaan on Kajaanissa 68–189 pv. Työkalun pitää kirjata itse, milloin lupa näkyi ensimmäisen kerran.
+   - → **Ehdotus, taso 1b "lupasignaali":** uusi rakentamislupa (toimenpide 01/02, luokka 02, tai mikä tahansa
+     toimenpide 08) hankevyöhykkeellä tai rekisterin sijainnilla. Kerrosalat summataan; kynnys esimerkiksi ≥ 1 000 m².
+     Kun raivaus havaitaan, kerrotaan myös, onko vyöhykkeellä lupia.
 
 ---
 
