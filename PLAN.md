@@ -539,6 +539,23 @@ signaali yhdistetään muuhun tietoon (yhtiön toimiala, kunnan kaavoitusaloite)
   Aineisto: `hakkuuvahti kohde <alue>` → `out/<alue>/kohde.json` + JPEG:t → `export` → kokoelmat `kohteet` ja `kuvat`.
   Kuvat ovat tietokannassa data-URI:na (alle 256 KiB / dokumentti, koko tietokanta enintään 100 Mt, arvio noin 25 Mt / 100 aluetta),
   koska assets-kykyä käyttävää sivua ei voi jakaa organisaation ulkopuolelle.
+- **Havaitut tilanteet ja viestipohjat** (`tilanteet.py`, 2026-10-13). Tilanteet ovat havaintojen yhdistelmiä, joista
+  pyydetään viranomaisen arvio. Ne eivät ole väitteitä rikkomuksesta.
+  - Tilanteet: `raivaus_ennen_yva`, `kynnys_yva_tuntematon`, `kynnys_useilla`, `tavallinen_puuttomaksi`,
+    `raivaus_ilman_lupaa`, `muutos_ennen_ilmoitusta`, `lupa_ennen_yva`.
+  - Raivattu ala lasketaan vain muutoksesta, jota tavallinen hakkuuilmoitus ei selitä: tason 4 varovainen alaraja
+    tai korkean prioriteetin tasot 2 ja B. Hankevyöhykkeen koko kertymä sisältäisi tavallisia avohakkuita.
+  - Nyt tunnistuu:
+    - Muhos: raivaus ennen YVA:ta ja raivaus ilman Ryhdissä näkyvää lupaa
+    - Kajaani: kynnys ylittyy, YVA:n tila ei tiedossa
+    - Vaala, Puolanka ja Pyhäjoki 2: ei tilanteita
+  - Viestipohjat sivulla (muokattava luonnos, kopiointi, käsittelytila; palvelu ei lähetä viestejä):
+    - Lupa- ja valvontavirasto (kirjaamo@lvv.fi, YVA-yhteysviranomainen 1.1.2026 alkaen): selvityspyyntö
+    - kunnan rakennusvalvonta: asiakirjapyyntö julkisuuslain (621/1999) nojalla
+    - Metsäkeskus (kirjaamo@metsakeskus.fi): asiakirjapyyntö ilmoitusnumeroineen
+    - toimittaja tai järjestö: vinkki
+  - **Tarkistettava:** lakiviitteet ja yhdistysten oikeus pyytää valvontatoimia (YVA-laki, ympäristönsuojelulaki),
+    rakentamislain valmistelevien toimenpiteiden pykälä sekä kuntakohtaiset kirjaamo-osoitteet.
 - Sivun lähde on repossa: `web/halytyslista.src.html` + `web/suomi_3067km.json`, kokoaminen `python3 web/build.py` → `out/web/`.
 - Avoimia asioita: sivulta puuttuvat vanhentuneiden hälytysten poisto (hälytys, joka ei enää ole voimassa, jää näkyviin) ja kuvat
   (Sentinel-2-rajaukset assets-kyvyllä).

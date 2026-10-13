@@ -1,0 +1,62 @@
+import geopandas as gpd
+import pandas as pd
+from shapely.geometry import box
+
+from hakkuuvahti import alerts, config, tilanteet
+
+
+class _Area:
+    name = "testi"
+    bbox = (0, 0, 10000, 10000)
+    crs = "EPSG:3067"
+    role = "watch"
+    out_dir = config.ROOT / "out" / "_ei_ole"
+
+
+def _decl(rows):
+    g = gpd.GeoDataFrame(rows, geometry=[r.pop("geom") for r in rows], crs=3067)
+    g["saapui"] = pd.to_datetime(g["saapui"], utc=True)
+    return g
+
+
+def _setup(monkeypatch, vaihe, decl, current, permits_empty=True):
+    monkeypatch.setattr(config, "area", lambda n: _Area())
+    monkeypatch.setattr(alerts, "projects_for", lambda a: [{"nimi": "Hanke", "vaihe": vaihe, "vaihe_teksti": vaihe}])
+    monkeypatch.setattr(alerts, "declarations", lambda a: decl)
+    monkeypatch.setattr(alerts, "permits", lambda a: gpd.GeoDataFrame(
+        {"pvm": [], "luokka": [], "toimenpide": [], "ala": []}, geometry=[], crs=3067))
+    return lambda sarja=None: {t["tyyppi"] for t in tilanteet.detect("testi", current=current, sarja=sarja)}
+
+
+def _row(n, ha, geom, saapui="2026-02-01"):
+    return {"FORESTUSEDECLARATIONNUMBER": n, "ha": ha, "CUTTINGPURPOSE": [5], "CUTTINGREALIZATIONPRACTICE": [],
+            "saapui": saapui, "geom": geom}
+
+
+def test_threshold_split_over_several_notifications(monkeypatch):
+    decl = _decl([_row("a", 120, box(0, 0, 1000, 1200)), _row("b", 110, box(1100, 0, 2200, 1000))])
+    kinds = _setup(monkeypatch, "kaavoitus", decl, [])
+    assert "kynnys_useilla" in kinds()
+
+
+def test_clearing_while_yva_open_and_no_permits(monkeypatch):
+    decl = _decl([_row("a", 260, box(0, 0, 2000, 1300))])
+    l4 = {"id": "x:4", "taso": 4, "pinta_alan_lahde": "havaittu", "pinta_ala_ha": 180.0, "pinta_ala_vali_ha": [120.0, 180.0],
+          "tapahtuma_pvm": "2026-06-01", "korotukset": [], "prioriteetti": "korkea", "otsikko": "Lähestyy (Hanke)"}
+    kinds = _setup(monkeypatch, "yva_vireilla", decl, [l4])
+    got = kinds()
+    assert {"raivaus_ennen_yva", "raivaus_ilman_lupaa"} <= got and "kynnys_useilla" not in got
+
+
+def test_ordinary_followup_tips_do_not_count_as_clearing(monkeypatch):
+    decl = _decl([_row("a", 30, box(0, 0, 500, 600))])
+    tips = [{"id": f"x:2:{i}", "taso": 2, "pinta_alan_lahde": "havaittu", "pinta_ala_ha": 30.0, "prioriteetti": "seuranta",
+             "tapahtuma_pvm": "2026-05-01", "korotukset": [], "otsikko": "t"} for i in range(3)]
+    kinds = _setup(monkeypatch, "yva_vireilla", decl, tips)
+    assert "raivaus_ennen_yva" not in kinds()
+
+
+def test_nothing_when_yva_finished_and_small(monkeypatch):
+    decl = _decl([_row("a", 30, box(0, 0, 500, 600))])
+    kinds = _setup(monkeypatch, "yva_paattynyt", decl, [])
+    assert kinds({"viikot": ["2026-05-01"], "vyohyke": [10.0]}) == set()

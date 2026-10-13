@@ -177,6 +177,20 @@ table.data th, table.data td { text-align: left; padding: 6px 12px 6px 0; border
 table.data th { font: 500 12px var(--f-data); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 table.data td.num { font-family: var(--f-data); font-variant-numeric: tabular-nums; }
 
+/* ---------------- tilanteet ja viestipohjat */
+.situ { background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; padding: 18px 20px; display: grid; gap: 12px; min-width: 0; }
+.situ h3 { font-size: 20px; font-weight: 600; }
+.situ ul { margin: 0; padding-left: 1.1em; display: grid; gap: 4px; max-width: 72ch; }
+.situ .warnchip { font-family: var(--f-data); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; background: var(--high-soft); color: var(--high); justify-self: start; }
+.draft { display: grid; gap: 8px; background: var(--paper); border-radius: 6px; padding: 12px; }
+.draft .to { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; font-size: 14px; }
+.draft .addr { font-family: var(--f-data); font-size: 14px; user-select: all; background: var(--sheet); border: 1px solid var(--line); border-radius: 4px; padding: 1px 6px; }
+.draft input[type="text"] { font: inherit; font-size: 15px; color: var(--ink); background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; padding: 7px 10px; width: 100%; }
+.draft textarea { min-height: 320px; font-size: 14.5px; line-height: 1.5; resize: vertical; }
+.draft .row { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; }
+.draft .hint { font-size: 13px; color: var(--muted); }
+.btn.ghost { background: transparent; color: var(--accent); border: 1px solid var(--accent); }
+
 section.guide { margin-top: 40px; border-top: 1px solid var(--line); padding-top: 24px; display: grid; gap: 16px; }
 section.guide h2 { font-size: 26px; font-weight: 600; }
 .guide-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px 28px; }
@@ -207,6 +221,8 @@ section.guide h2 { font-size: 26px; font-weight: 600; }
         <div><b>–</b><span>seurannassa</span></div>
         <div><b>–</b><span>aluetta</span></div>
         <div><b>–</b><span>uutta, tarkistamatta</span></div>
+        <div><b>–</b><span>havaittua tilannetta</span></div>
+        <div><b>–</b><span>tilannetta käsittelemättä</span></div>
       </div>
       <figure class="map">
         <svg id="map" viewBox="0 0 600 1220" role="img" aria-label="Suomen kartta, jossa hälytysalueet pisteinä"></svg>
@@ -221,6 +237,7 @@ section.guide h2 { font-size: 26px; font-weight: 600; }
     </aside>
 
     <main class="list" id="list">
+      <section class="situ" id="situlist" hidden></section>
       <div class="listhead"><h2>Hälytykset</h2><span class="eyebrow" id="listcount"></span></div>
       <div class="empty" id="empty">Hälytyksiä ladataan sivun tietokannasta. Kun Hakkuuvahti analysoi uuden alueen, sen hälytykset ilmestyvät tähän.</div>
       <div class="cards" id="cards"></div>
@@ -280,7 +297,7 @@ const STATES = [["uusi", "Uusi"], ["tarkistettu", "Tarkistettu"], ["ilmoitettu",
 const MONTHS = ["tammi", "helmi", "maalis", "huhti", "touko", "kesä", "heinä", "elo", "syys", "loka", "marras", "joulu"];
 const state = { alerts: new Map(), tilat: new Map(), kohteet: new Map(), kuvat: new Map(), loaded: false,
   f: { prio: "all", level: "all", st: "all", q: "" }, site: null,
-  db: null, user: null, me: null, names: {}, readOnly: false };
+  db: null, user: null, me: null, names: {}, readOnly: false, recipient: {} };
 
 const el = (tag, attrs = {}, ...kids) => {
   const n = document.createElement(tag);
@@ -467,7 +484,7 @@ function sortAlerts(list) {
 function keepDrafts(container, rebuild) {
   const focusId = document.activeElement?.id;
   const drafts = {};
-  container.querySelectorAll("select[id^='st-'], textarea[id^='nt-']").forEach(n => { if (n.dataset.dirty) drafts[n.id] = n.value; });
+  container.querySelectorAll("select[id^='st-'], textarea[id^='nt-'], .draft textarea, .draft input").forEach(n => { if (n.dataset.dirty) drafts[n.id] = n.value; });
   rebuild();
   for (const [k, v] of Object.entries(drafts)) { const n = document.getElementById(k); if (n) { n.value = v; n.dataset.dirty = "1"; } }
   if (focusId) document.getElementById(focusId)?.focus();
@@ -495,6 +512,17 @@ function renderList() {
   c[1].firstChild.textContent = all.filter(([, a]) => a.prioriteetti === "seuranta").length;
   c[2].firstChild.textContent = byArea.size;
   c[3].firstChild.textContent = all.filter(([id]) => stOf(id) === "uusi").length;
+  const situs = [...state.kohteet.values()].flatMap(k => (k.tilanteet || []).map(t => ({ t, k })));
+  const sidOf = t => "tilanne_" + t.id.replace(/[^A-Za-z0-9_-]/g, "_");
+  c[4].firstChild.textContent = situs.length;
+  c[5].firstChild.textContent = situs.filter(({ t }) => stOf(sidOf(t)) === "uusi").length;
+  const sl = document.getElementById("situlist");
+  sl.hidden = !situs.length;
+  sl.replaceChildren(el("h2", { text: "Havaitut tilanteet" }),
+    el("p", { class: "small", text: "Havaintojen yhdistelmiä, joista voi pyytää asiakirjoja tai viranomaisen arvion. Kohdenäkymässä on viestipohjat." }),
+    el("ul", { class: "ev" }, situs.map(({ t, k }) => el("li", {},
+      el("a", { href: siteHash(k.alue), text: t.otsikko }),
+      el("span", { class: "src", text: `${fmtD(t.pvm)} · ${STATES.find(([v]) => v === stOf(sidOf(t)))?.[1] || "Uusi"}` })))));
   seg("f-prio", [["all", "Kaikki"], ["high", "Korkea"], ["follow", "Seuranta"]], "prio");
   seg("f-level", [["all", "Kaikki"], ...LEVELS.map(l => [l.key, l.label])], "level");
   seg("f-state", [["all", "Kaikki"], ...STATES], "st");
@@ -686,6 +714,10 @@ function renderSite() {
       (k?.rekisteri_url || h?.rekisteri_url) ? el("a", { href: k?.rekisteri_url || h?.rekisteri_url, target: "_blank", rel: "noopener", text: "Hanke datakeskusrekisterissä" }) : null),
     el("p", { class: "small", text: `Laskettu ${fmtD(k?.laskettu)}. Kyse on havainnoista ja vihjeistä. Toimenpiteiden laillisuuden arvioi viranomainen.` })));
   parts.push(keyFigures(k || {}, alerts));
+  if (k?.tilanteet?.length) parts.push(el("section", { class: "col", style: "max-width:none" },
+    el("h2", { text: `Havaitut tilanteet ja yhteydenotot (${k.tilanteet.length})` }),
+    el("p", { class: "small", style: "max-width:46rem", text: "Tilanne kokoaa havainnot, joiden perusteella on syytä pyytää asiakirjoja tai viranomaisen arviota. Se ei ole väite rikkomuksesta. Viestipohjat ovat luonnoksia: tarkista ja täydennä ne ja lähetä omalla nimelläsi." }),
+    el("div", { class: "cards" }, k.tilanteet.map(t => situationCard(t, k, alerts)))));
   if (k?.aikajana?.length) parts.push(el("section", { class: "col", style: "max-width:none" },
     el("h2", { text: "Aikajana" }),
     el("p", { class: "small", style: "max-width:46rem", text: "Ylemmällä raidalla ovat ilmoituksiin ja lupiin perustuvat hälytykset, alemmalla satelliittihavaintoihin perustuvat. Vie osoitin merkin päälle nähdäksesi hälytyksen." }),
@@ -737,6 +769,99 @@ function renderSite() {
   parts.push(el("section", { class: "col", style: "max-width:none" }, el("h2", { text: `Hälytykset (${alerts.length})` }), list));
   keepDrafts(view, () => view.replaceChildren(...parts));
   if (k) loadImages(k);
+}
+
+// ---------------------------------------------------------------- tilanteet ja viestipohjat
+// Viestit ovat luonnoksia: lähettäjä tarkistaa, täydentää ja lähettää ne itse. Palvelu ei lähetä mitään.
+const RECIPIENTS = {
+  lvv: { nimi: "Lupa- ja valvontavirasto", rooli: "YVA-yhteysviranomainen ja ympäristövalvonta", osoite: "kirjaamo@lvv.fi" },
+  rakennusvalvonta: { nimi: "Kunnan rakennusvalvonta", rooli: "rakentamisluvat ja ilmoitukset valmistelevista toimenpiteistä", osoite: null, ohje: "kunnan kirjaamo, osoite kunnan verkkosivuilta" },
+  metsakeskus: { nimi: "Suomen metsäkeskus", rooli: "metsänkäyttöilmoitukset", osoite: "kirjaamo@metsakeskus.fi" },
+  vinkki: { nimi: "Toimittaja tai järjestö", rooli: "vinkki jatkoselvitykseen", osoite: null, ohje: "valitse vastaanottaja itse" },
+};
+const SIGN = "Ystävällisin terveisin\n[Nimi]\n[Organisaatio]\n[Puhelin ja sähköposti]";
+const SOURCES = "Havainnot perustuvat avoimiin aineistoihin: Suomen metsäkeskuksen metsänkäyttöilmoitukset, Ryhti-tietojärjestelmän rakentamisluvat (Syke), datakeskushankkeiden kansallinen rekisteri ja Copernicus Sentinel-2- ja Sentinel-1-satelliittikuvat. Satelliittihavainnot ovat arvioita, ja pinta-aloissa ja päivämäärissä voi olla epätarkkuutta.";
+function place(k, alerts) {
+  const km = k?.keskipiste_km || alerts[0]?.[1].keskipiste_km;
+  const h = alerts.length ? hanke(alerts[0][1]) : null;
+  return {
+    nimi: k?.nimi || h?.nimi || k?.alue, kunta: k?.kunta || h?.kunta || "",
+    sijainti: km ? `ETRS-TM35FIN N ${Math.round(km[1] * 1000)}, E ${Math.round(km[0] * 1000)}` : "",
+    kartta: karttapaikka(km, 8), rekisteri: k?.rekisteri_url || h?.rekisteri_url || "",
+  };
+}
+function declNumbers(alerts) {
+  const s = new Set();
+  for (const [, a] of alerts) for (const t of a.todisteet || []) if ((t.lahde || "").includes("metsäkeskus") && t.tunniste) s.add(t.tunniste);
+  return [...s];
+}
+function draftFor(rk, t, k, alerts) {
+  const P = place(k, alerts);
+  const loc = [`Kohde: ${P.nimi}${P.kunta ? ", " + P.kunta : ""}`, P.sijainti && `Sijainti: ${P.sijainti}`, P.kartta && `Kartta: ${P.kartta}`, P.rekisteri && `Datakeskusrekisteri: ${P.rekisteri}`].filter(Boolean).join("\n");
+  const facts = t.perusteet.map(x => "- " + x).join("\n");
+  const short = t.otsikko.replace(/ \([^)]*\)$/, "");
+  if (rk === "lvv") return {
+    aihe: `Selvityspyyntö: ${short} – ${P.nimi}${P.kunta ? ", " + P.kunta : ""}`,
+    teksti: `Hyvä vastaanottaja,\n\npyydän Lupa- ja valvontavirastoa YVA-yhteysviranomaisena ja ympäristövalvonnasta vastaavana viranomaisena arvioimaan alla kuvatun tilanteen.\n\n${loc}\n\nHavainnot:\n${facts}\n\n${t.kuvaus}\n\nPyydän tietoa siitä,\n1. onko hankkeelle tehty tai vireillä ympäristövaikutusten arviointimenettely ja missä vaiheessa se on,\n2. onko virasto arvioinut, kuuluvatko alueella tehdyt toimenpiteet hankkeen toteuttamiseen, ja\n3. aikooko virasto ryhtyä asiassa toimenpiteisiin.\n\n${SOURCES}\n\n${SIGN}`,
+  };
+  if (rk === "rakennusvalvonta") return {
+    aihe: `Asiakirjapyyntö: rakentamisluvat ja ilmoitukset – ${P.nimi}${P.kunta ? ", " + P.kunta : ""}`,
+    teksti: `Hyvä vastaanottaja,\n\npyydän julkisuuslain (621/1999) nojalla seuraavat julkiset asiakirjat ja tiedot, jotka koskevat alla kuvattua aluetta:\n\n- rakentamisluvat liitteineen (esimerkiksi asemapiirrokset) vuoden 2024 alusta,\n- rakentamislain mukaiset ilmoitukset valmistelevista toimenpiteistä, kuten puiden kaatamisesta, kaivamisesta ja louhinnasta,\n- maisematyöluvat ja poikkeamispäätökset,\n- tieto siitä, mikä kaava alueella on voimassa ja onko alueella toimenpiderajoitus.\n\n${loc}\n\nTaustaksi havainnot:\n${facts}\n\nPyydän asiakirjat sähköisesti tähän osoitteeseen. Jos jotakin asiakirjaa ei voida antaa, pyydän asiasta kirjallisen päätöksen valitusosoituksineen.\n\n${SIGN}`,
+  };
+  if (rk === "metsakeskus") {
+    const nums = declNumbers(alerts);
+    return {
+      aihe: `Asiakirjapyyntö: metsänkäyttöilmoitukset – ${P.nimi}${P.kunta ? ", " + P.kunta : ""}`,
+      teksti: `Hyvä vastaanottaja,\n\npyydän julkisuuslain (621/1999) nojalla julkiset tiedot seuraavista metsänkäyttöilmoituksista, mukaan lukien hakkuun tarkoitus, toteuttamistapa ja ilmoitetut uudistamistoimet:\n${nums.length ? nums.map(n => "- " + n).join("\n") : "- [ilmoitusnumerot]"}\n\n${loc}\n\nHavainnot:\n${facts}\n\n${t.kuvaus}\n\nPyydän lisäksi tietoa siitä, onko Metsäkeskus arvioinut, vastaako alueella toteutunut toimenpide ilmoitettua, ja onko alueelle tehty uudistamis- tai muita jälkitarkastuksia.\n\nPyydän tiedot sähköisesti tähän osoitteeseen. Jos jotakin tietoa ei voida antaa, pyydän asiasta kirjallisen päätöksen valitusosoituksineen.\n\n${SIGN}`,
+    };
+  }
+  return {
+    aihe: `Vinkki: ${short} – ${P.nimi}${P.kunta ? ", " + P.kunta : ""}`,
+    teksti: `Hei,\n\navoimista aineistoista koottu havainto, jota voi olla syytä selvittää.\n\n${short}\n\n${t.kuvaus}\n\nHavainnot:\n${facts}\n\n${loc}\n\nHavainnot ovat vihjeitä eivätkä väitteitä. Toimenpiteiden laillisuuden arvioi viranomainen. ${SOURCES}\n\n${SIGN}`,
+  };
+}
+async function copyText(text, btn, area) {
+  try { await navigator.clipboard.writeText(text); btn.textContent = "Kopioitu"; }
+  catch { if (area) { area.focus(); area.select(); } btn.textContent = "Valitse ja kopioi (Ctrl+C)"; }
+  setTimeout(() => { btn.textContent = btn.dataset.label; }, 2500);
+}
+function situationCard(t, k, alerts) {
+  const sid = "tilanne_" + t.id.replace(/[^A-Za-z0-9_-]/g, "_");
+  const box = el("div", { class: "draft" });
+  const segBox = el("div", { class: "seg", role: "group", "aria-label": "Vastaanottaja" });
+  let current = null;
+  const show = rk => {
+    current = rk;
+    state.recipient[sid] = rk;
+    segBox.querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", String(b.dataset.rk === rk)));
+    const r = RECIPIENTS[rk], d = draftFor(rk, t, k, alerts);
+    const subj = el("input", { type: "text", id: `${sid}-${rk}-aihe`, "aria-label": "Aihe", value: d.aihe });
+    const body = el("textarea", { id: `${sid}-${rk}-teksti`, "aria-label": "Viesti" });
+    body.value = d.teksti;
+    for (const n of [subj, body]) n.addEventListener("input", () => { n.dataset.dirty = "1"; });
+    const cAddr = r.osoite ? el("button", { type: "button", class: "btn ghost", "data-label": "Kopioi osoite", text: "Kopioi osoite" }) : null;
+    cAddr?.addEventListener("click", () => copyText(r.osoite, cAddr));
+    const cMsg = el("button", { type: "button", class: "btn", "data-label": "Kopioi viesti", text: "Kopioi viesti" });
+    cMsg.addEventListener("click", () => copyText(`Aihe: ${subj.value}\n\n${body.value}`, cMsg, body));
+    box.replaceChildren(
+      el("div", { class: "to" }, el("b", { text: r.nimi }), el("span", { class: "small", text: r.rooli }),
+        r.osoite ? el("span", { class: "addr", text: r.osoite }) : el("span", { class: "small", text: `Osoite: ${r.ohje}` }), cAddr),
+      el("label", { class: "hint", for: subj.id, text: "Aihe" }), subj,
+      el("label", { class: "hint", for: body.id, text: "Viesti (muokattava luonnos)" }), body,
+      el("div", { class: "row" }, cMsg, el("span", { class: "hint", text: "Tarkista havainnot ja täydennä hakasulkeissa olevat kohdat ennen lähettämistä. Palvelu ei lähetä viestiä." })));
+  };
+  for (const rk of t.vastaanottajat) segBox.append(el("button", { type: "button", "data-rk": rk, "aria-pressed": "false", onclick: () => show(rk) }, RECIPIENTS[rk]?.nimi || rk));
+  show(state.recipient[sid] && t.vastaanottajat.includes(state.recipient[sid]) ? state.recipient[sid] : t.vastaanottajat[0]);
+  const related = (t.halytykset || []).map(id => id.replace(/[^A-Za-z0-9_-]/g, "_")).filter(id => state.alerts.has(id));
+  return el("article", { class: "situ", id: sid },
+    el("span", { class: "warnchip", text: "Havaittu tilanne" }),
+    el("h3", { text: t.otsikko }),
+    el("p", { class: "a-text", text: t.kuvaus }),
+    el("ul", {}, t.perusteet.map(x => el("li", { text: x }))),
+    related.length ? el("div", { class: "links" }, "Liittyvät hälytykset: ", related.map(id => el("a", { href: `#${siteHash(k?.alue || "").slice(1)}`, onclick: e => { e.preventDefault(); document.getElementById(`a-${id}`)?.scrollIntoView({ block: "start" }); }, text: state.alerts.get(id).otsikko.replace(/ \([^)]*\)$/, "") }))) : null,
+    el("div", {}, el("span", { class: "hint", style: "display:block;margin-bottom:6px", text: "Kenelle haluat kirjoittaa?" }), segBox),
+    box,
+    statusBox(sid));
 }
 
 // ---------------------------------------------------------------- reititys

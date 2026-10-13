@@ -21,6 +21,8 @@ def main(argv: list[str] | None = None) -> int:
     tg.add_argument("--min-forest", type=float, default=0.3, help="vähämetsäinen, jos metsää alle tämän osuuden")
     ko = sub.add_parser("kohde", help="kohdenäkymän aineisto (aikajana, kertymä, kuvat) -> out/<alue>/kohde.json")
     ko.add_argument("areas", nargs="+")
+    ti = sub.add_parser("tilanteet", help="havaitut tilanteet (havaintojen yhdistelmät) alueelle")
+    ti.add_argument("area")
     sub.add_parser("export", help="kaikkien alueiden hälytykset hälytyslistasivulle -> out/halytykset_export.json")
     r = sub.add_parser("ref", help="hae viranomaisaineistot alueelle")
     r.add_argument("area")
@@ -67,6 +69,13 @@ def main(argv: list[str] | None = None) -> int:
         from . import fetch_ref
 
         fetch_ref.run(args.area)
+        return 0
+    if args.cmd == "tilanteet":
+        import json as _json
+
+        from . import tilanteet
+
+        print(_json.dumps(tilanteet.detect(args.area), ensure_ascii=False, indent=1))
         return 0
     if args.cmd == "kohde":
         from . import kohde

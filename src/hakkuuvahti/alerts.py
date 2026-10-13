@@ -578,6 +578,8 @@ def _level_b_alert(area, projects, p, ha, geom, r, explained, on_site) -> dict:
         "korotukset": _escalations(projects, p) + (["hankkeen_sijainnilla"] if on_site else [])
                       + (["paljas_maa"] if r["syy"] == "paljas" else []),
         "prioriteetti": "korkea",
+        "selittava_ilmoitus": (None if explained is None else
+                               "luc" if explained.apply(lambda r: _is_luc(r, p), axis=1).any() else "tavallinen"),
         "hanke": projects, "geometria": _wgs(geom.simplify(10), area.crs),
         "todisteet": [{"lahde": "Sentinel-2 (Copernicus), oma muutostunnistus ja kesämediaani",
                        "tunniste": "muutos.tif + kesä " + str(season), "url": None,

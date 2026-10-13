@@ -114,3 +114,10 @@ alerts:
     min_ha: 2
   # Takautuva testi: ilmoituksen oletettu julkaisuviive saapumisesta (Muhos: ~10 pv)
   publish_lag_days: 10
+
+# Havaitut tilanteet (tilanteet.py): havaintojen yhdistelmät, joista pyydetään viranomaisen arvio
+tilanteet:
+  clearing_ha: 50       # raivaus ennen YVA:n päättymistä: havaittu vähintään
+  no_permit_ha: 20      # raivaus ilman Ryhdissä näkyvää lupaa: havaittu vähintään
+  before_ha: 5          # muutos ennen ilmoitusta: ilmoitusalueella vähintään (ja >= 10 % ilmoitusalasta)
+  before_days: 0        # kuinka monta päivää ennen saapumista muutoksen pitää alkaa
