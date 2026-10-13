@@ -23,6 +23,9 @@ def main(argv: list[str] | None = None) -> int:
     ko.add_argument("areas", nargs="+")
     ti = sub.add_parser("tilanteet", help="havaitut tilanteet (havaintojen yhdistelmät) alueelle")
     ti.add_argument("area")
+    ke = sub.add_parser("keskeytys", help="muutos keskeytyskehotuksen jälkeen (config/keskeytykset.yaml), S2 ja S1")
+    ke.add_argument("area")
+    ke.add_argument("--until", help="vertailujakson loppu (oletus tänään); takautuvaan testaukseen")
     sub.add_parser("export", help="kaikkien alueiden hälytykset hälytyslistasivulle -> out/halytykset_export.json")
     r = sub.add_parser("ref", help="hae viranomaisaineistot alueelle")
     r.add_argument("area")
@@ -76,6 +79,13 @@ def main(argv: list[str] | None = None) -> int:
         from . import tilanteet
 
         print(_json.dumps(tilanteet.detect(args.area), ensure_ascii=False, indent=1))
+        return 0
+    if args.cmd == "keskeytys":
+        import json as _json
+
+        from . import keskeytys
+
+        print(_json.dumps(keskeytys.assess(args.area, until=args.until), ensure_ascii=False, indent=1))
         return 0
     if args.cmd == "kohde":
         from . import kohde

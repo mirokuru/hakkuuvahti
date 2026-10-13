@@ -150,9 +150,12 @@ def run(area_name: str) -> dict:
         k = int(5e4 / config.params()["grid"]["resolution"] ** 2)
         first = e + pd.Timedelta(days=float(np.sort(v)[k - 1]))
     imgs = images(area, zone, first)
-    from . import tilanteet
+    from . import keskeytys, tilanteet
 
-    tila = tilanteet.detect(area_name, sarja=sr)
+    kesk = keskeytys.assess(area_name, zone)
+    for kk in kesk:
+        imgs.update(kk.pop("kuvat"))
+    tila = tilanteet.detect(area_name, sarja=sr, keskeytykset=kesk)
     to_wgs = Transformer.from_crs(area.crs, 4326, always_xy=True)
     zw = alerts._wgs(zone.simplify(20), area.crs)
     c = zone.representative_point()
@@ -164,7 +167,7 @@ def run(area_name: str) -> dict:
         "keskipiste": [round(lat, 5), round(lon, 5)], "keskipiste_km": [round(c.x / 1000, 1), round(c.y / 1000, 1)],
         "vyohyke": zw, "vyohyke_ha": round(zone.area / 1e4),
         "ensimmainen_muutos": str(first.date()) if first is not None else None,
-        "aikajana": tl, "sarja": sr, "kuvat": imgs, "tilanteet": tila, "laskettu": str(date.today()),
+        "aikajana": tl, "sarja": sr, "kuvat": imgs, "tilanteet": tila, "keskeytykset": kesk, "laskettu": str(date.today()),
     }
     (area.out_dir / "kohde.json").write_text(json.dumps(doc, ensure_ascii=False))
     log.info("kirjoitettu %s (%d tapahtumaa, kuvat: %s)", area.out_dir / "kohde.json", len(tl), ", ".join(imgs))

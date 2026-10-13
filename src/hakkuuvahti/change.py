@@ -79,7 +79,7 @@ def speckle_filter(db: np.ndarray, size: int) -> np.ndarray:
     return out
 
 
-def load_s1(cache: Path, shape: tuple[int, int]) -> tuple[pd.DatetimeIndex, np.ndarray, np.ndarray]:
+def load_s1(cache: Path, shape: tuple[int, int], months: set[str] | None = None) -> tuple[pd.DatetimeIndex, np.ndarray, np.ndarray]:
     """S1 voi olla karkeammassa hilassa (20 m). Pilkkukohina suodatetaan alkuperäisessä hilassa
     (s1.spatial_m), minkä jälkeen kuva monistetaan S2:n 10 m:n hilaan; alueet on kohdistettu
     100 m:n hilaan, joten pikselirajat osuvat kohdalleen."""
@@ -87,6 +87,8 @@ def load_s1(cache: Path, shape: tuple[int, int]) -> tuple[pd.DatetimeIndex, np.n
     spatial_m = config.params()["s1"].get("spatial_m", 0)
     times, vh, orbit = [], [], []
     for f in sorted(cache.glob("*.nc")):
+        if months is not None and f.stem not in months:
+            continue
         with xr.open_dataset(f) as ds:
             v = ds.vh_db.values
             fy, fx = shape[0] // v.shape[1], shape[1] // v.shape[2]

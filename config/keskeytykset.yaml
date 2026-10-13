@@ -1,0 +1,25 @@
+# Viranomaisen keskeytyskehotukset ja -määräykset, kirjataan käsin julkisista lähteistä.
+# Työkalu vertaa hankevyöhykkeen satelliittikuvia ennen ja jälkeen (hakkuuvahti keskeytys <alue>).
+keskeytykset:
+  muhos:
+    - pvm: 2026-10-06
+      maaraaika: 2026-10-23
+      viranomainen: Lupa- ja valvontavirasto
+      laji: keskeytyskehotus
+      kuvaus: >-
+        Kehotus keskeyttää datakeskuksen valmistelevat työt välittömästi, viimeistään 23.10.2026:
+        muun muassa puuston ja pintamaan poisto, kaivu, louhinta, murskaus, maamassojen siirto, ojitus
+        sekä työmaateiden ja varastoalueiden rakentaminen. Suunnittelu, mittaukset, maaperätutkimukset ja
+        vähäiset, helposti palautettavat toimet eivät kuulu kehotukseen.
+      lahde: https://www.uusisuomi.fi/uutiset/a/96916444-5cd3-4f66-a775-44c2630588bf
+  kajaani_otanmaki:
+    - pvm: 2026-10-06
+      maaraaika: 2026-10-23
+      viranomainen: Lupa- ja valvontavirasto
+      laji: keskeytyskehotus
+      kuvaus: >-
+        Kehotus keskeyttää datakeskuksen valmistelevat työt välittömästi, viimeistään 23.10.2026:
+        muun muassa puuston ja pintamaan poisto, kaivu, louhinta, murskaus, maamassojen siirto, ojitus
+        sekä työmaateiden ja varastoalueiden rakentaminen. Suunnittelu, mittaukset, maaperätutkimukset ja
+        vähäiset, helposti palautettavat toimet eivät kuulu kehotukseen.
+      lahde: https://www.uusisuomi.fi/uutiset/a/96916444-5cd3-4f66-a775-44c2630588bf

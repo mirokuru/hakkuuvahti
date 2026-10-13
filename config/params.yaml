@@ -121,3 +121,21 @@ tilanteet:
   no_permit_ha: 20      # raivaus ilman Ryhdissä näkyvää lupaa: havaittu vähintään
   before_ha: 5          # muutos ennen ilmoitusta: ilmoitusalueella vähintään (ja >= 10 % ilmoitusalasta)
   before_days: 0        # kuinka monta päivää ennen saapumista muutoksen pitää alkaa
+
+keskeytys:                   # muutos keskeytyskehotuksen tai -määräyksen jälkeen (config/keskeytykset.yaml)
+  ctrl_gap_m: 1000           # kontrollimetsä: yli tämän matkan päässä hankevyöhykkeestä
+  min_patch_ha: 0.5          # S2: pienin laikku
+  min_ha: 5                  # merkittävä: vyöhykkeellä vähintään tämä ala ...
+  ctrl_factor: 3             # ... ja vähintään 3 x kontrolli + min_ha/2
+  s2_min_cover: 0.8          # selkeä kuva: vyöhykkeestä näkyy vähintään tämä osuus
+  s2_ref_days: 30            # vertailukuva enintään näin monta päivää ennen keskeytystä
+  s2_pre_ndvi: 0.6           # vertailukuvassa kasvillisuutta
+  s2_drop: 0.15              # NDVI:n lasku vuodenaikakorjauksen jälkeen
+  s1_pre_days: 24            # S1-pohjataso: ylilennot näin monta päivää ennen keskeytystä
+  s1_drop_db: 1.0            # VH:n lasku vuodenaikakorjauksen jälkeen (ratakohtaisten mediaanien erotus);
+                             # Muhos: 6/2026 kahden viikon jaksot 9-17 ha (kontrolli 1-2), viisi raivauksetonta jaksoa <= 2 ha
+  s1_min_patch_ha: 1         # S1: pienin laikku (pilkkukohina)
+  s1_min_after: 3            # ylilentoja keskeytyksen jälkeen vähintään
+  s1_test_days: 21           # herkkyystesti: aiempi kolmen viikon raivausjakso samalla vyöhykkeellä
+  s1_test_min_ha: 10         # ... jolla vahvistettua muutosta alkoi vähintään
+  s1_test_min_share: 0.1     # tutka riittää, jos se näki vähintään tämän osuuden (ja 3 x kontrolli)

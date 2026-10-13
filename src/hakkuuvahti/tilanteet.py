@@ -12,7 +12,9 @@ Tilanteet:
   tavallinen_puuttomaksi   tavallisena hakkuuna ilmoitettu hankkeen sijainti on jäänyt puuttomaksi (taso B)
   raivaus_ilman_lupaa      raivausta hankevyöhykkeellä, mutta Ryhdissä ei ole vyöhykkeelle rakentamislupia
   muutos_ennen_ilmoitusta  vahvistettu muutos alkoi ilmoitusalueella ennen kuin ilmoitus saapui
-  lupa_ennen_yva           rakentamislupia metsämaalle, kun YVA tai kaava on kesken"""
+  lupa_ennen_yva           rakentamislupia metsämaalle, kun YVA tai kaava on kesken
+  muutos_keskeytyksen_jalkeen  metsänpeitteen muutos viranomaisen keskeytyskehotuksen tai -määräyksen
+                           jälkeen (keskeytys.py, config/keskeytykset.yaml)"""
 from __future__ import annotations
 
 import logging
@@ -31,7 +33,30 @@ def _fmt_list(xs, n=6):
     return ", ".join(xs[:n]) + (f" ja {len(xs) - n} muuta" if len(xs) > n else "")
 
 
-def detect(area_name: str, current: list[dict] | None = None, sarja: dict | None = None) -> list[dict]:
+def _kesk_perusteet(o: dict) -> list[str]:
+    f = alerts._fmt_d
+    laji = {"keskeytyskehotus": "keskeytyskehotuksen", "keskeytysmääräys": "keskeytysmääräyksen"}.get(o.get("laji"), "keskeytyksen")
+    out = [f"{o['viranomainen']} antoi {f(o['pvm'])} {laji}" + (f", määräaika {f(o['maaraaika'])}." if o.get("maaraaika") else ".")]
+    s2, s1 = o["s2"], o["s1"]
+    for r in s2["kuvat"]:
+        if r["muutosta"]:
+            out.append(f"Sentinel-2 {f(r['pvm'])} verrattuna {f(s2['vertailukuva'])}: kasvillisuuden selvää laskua noin "
+                       f"{alerts._fmt_ha(r['vyohyke_ha'])} ha hankevyöhykkeellä (ympäröivässä metsässä samaan alaan "
+                       f"suhteutettuna {alerts._fmt_ha(r['kontrolli_ha'])} ha).")
+    if s1.get("muutosta"):
+        out.append(f"Sentinel-1-tutka ({s1['ylilennot_jalkeen']} ylilentoa {f(o['pvm'])}–{f(s1['viimeisin'])}): "
+                   f"takaisinsironnan laskua noin {alerts._fmt_ha(s1['vyohyke_ha'])} ha hankevyöhykkeen metsässä "
+                   f"(ympäröivässä metsässä {alerts._fmt_ha(s1['kontrolli_ha'])} ha). Tutka näkee yleensä vain osan "
+                   "raivatusta alasta.")
+    last = max([r["pvm"] for r in s2["kuvat"] if r["muutosta"]] + ([s1["viimeisin"]] if s1.get("muutosta") else []))
+    if o.get("maaraaika") and last <= o["maaraaika"]:
+        out.append(f"Havainnot ovat ajalta ennen määräaikaa {f(o['maaraaika'])}; kehotuksen mukaan työt piti "
+                   "keskeyttää välittömästi.")
+    return out
+
+
+def detect(area_name: str, current: list[dict] | None = None, sarja: dict | None = None,
+           keskeytykset: list[dict] | None = None) -> list[dict]:
     area = config.area(area_name)
     p = config.params()["alerts"]
     s = config.params().get("tilanteet", {})
@@ -171,6 +196,19 @@ def detect(area_name: str, current: list[dict] | None = None, sarja: dict | None
                  "liittyvätkö luvat hankkeeseen."),
                 [f"Datakeskusrekisterin mukaan hankkeen vaihe on {vaihe}.", a["kuvaus"].split(" Avoimesta")[0]],
                 ["rakennusvalvonta", "lvv"], a["tapahtuma_pvm"], [a])
+
+    # 7. Muutos keskeytyskehotuksen tai -määräyksen jälkeen
+    if keskeytykset is None:
+        from . import keskeytys
+
+        keskeytykset = keskeytys.assess(area_name, zone) if keskeytys.orders(area_name) else []
+    for o in keskeytykset:
+        if o["tila"] == "muutosta":
+            add("muutos_keskeytyksen_jalkeen", f"Metsänpeitteen muutos keskeytyskehotuksen jälkeen ({hanke})",
+                ("Satelliittikuvissa hankevyöhykkeen metsässä näkyy muutosta sen jälkeen, kun viranomainen kehotti tai "
+                 "määräsi keskeyttämään työt. Kuvista ei näe, kuka muutoksen teki tai kuuluuko se keskeytyksen piiriin; "
+                 "sen arvioi viranomainen."),
+                _kesk_perusteet(o), ["lvv", "vinkki"], o["laskettu"])
 
     log.info("%s: %d tilannetta: %s", area_name, len(out), ", ".join(t["tyyppi"] for t in out) or "-")
     return out

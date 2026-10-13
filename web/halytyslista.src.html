@@ -57,6 +57,7 @@ header.top h1 { font-size: clamp(30px, 4vw, 42px); font-weight: 700; letter-spac
 header.top p { margin-top: 6px; color: var(--muted); max-width: 62ch; }
 .updated { font-family: var(--f-data); font-size: 13px; color: var(--muted); }
 
+[hidden] { display: none !important; }
 .layout { display: grid; grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); gap: 28px; margin-top: 24px; align-items: start; }
 @media (max-width: 860px) { .layout { grid-template-columns: minmax(0, 1fr); } }
 aside.side { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 12px); display: grid; gap: 16px;
@@ -176,6 +177,14 @@ table.data { border-collapse: collapse; width: 100%; font-size: 14px; }
 table.data th, table.data td { text-align: left; padding: 6px 12px 6px 0; border-bottom: 1px solid var(--line); }
 table.data th { font: 500 12px var(--f-data); text-transform: uppercase; letter-spacing: .05em; color: var(--muted); }
 table.data td.num { font-family: var(--f-data); font-variant-numeric: tabular-nums; }
+
+/* ---------------- keskeytyksen jälkeen */
+.frame.stop { display: grid; gap: 10px; }
+.frame.stop p { margin: 0; max-width: 72ch; }
+.stopchip { font-family: var(--f-data); font-size: 12px; letter-spacing: .04em; text-transform: uppercase; padding: 2px 8px; border-radius: 4px; justify-self: start; }
+.stopchip.high { background: var(--high-soft); color: var(--high); }
+.stopchip.follow { background: var(--follow-soft); color: var(--ink); }
+.stopchip.calm { background: var(--line); color: var(--ink); }
 
 /* ---------------- tilanteet ja viestipohjat */
 .situ { background: var(--sheet); border: 1px solid var(--line); border-radius: 6px; padding: 18px 20px; display: grid; gap: 12px; min-width: 0; }
@@ -583,12 +592,12 @@ function timelineSvg(events) {
   return svg;
 }
 function chartSvg(sr) {
-  const W = 1000, H = 360, L = 56, R = 860, T = 18, B = 312;
+  const W = 1000, H = 370, L = 56, R = 830, T = 32, B = 322;
   const dates = sr.viikot, n = dates.length;
   const S = [
-    { key: "vyohyke", name: "Hankevyöhyke", color: "var(--s1)" },
-    { key: "vyohyke_herkka", name: "Hankevyöhyke, herkkä", color: "var(--s2)" },
-    { key: "kontrolli_skaalattu", name: "Kontrollimetsä, skaalattu", color: "var(--s3)" },
+    { key: "vyohyke", name: "Vyöhyke", color: "var(--s1)" },
+    { key: "vyohyke_herkka", name: "Vyöhyke, herkkä", color: "var(--s2)" },
+    { key: "kontrolli_skaalattu", name: "Kontrolli", color: "var(--s3)" },
   ];
   const vmax = Math.max(60, ...S.map(s => Math.max(...sr[s.key])));
   const stepY = [10, 20, 50, 100, 200].find(s => vmax / s <= 6) || 500;
@@ -600,7 +609,7 @@ function chartSvg(sr) {
     svgEl("line", { x1: L, x2: R, y1: Y(v), y2: Y(v), stroke: v ? "var(--line)" : "var(--axis)" }, svg);
     svgEl("text", { x: L - 8, y: Y(v) + 4, "text-anchor": "end", class: "tick" }, svg, v);
   }
-  svgEl("text", { x: L - 8, y: T - 4, "text-anchor": "end", class: "tick" }, svg, "ha");
+  svgEl("text", { x: L - 8, y: T - 16, "text-anchor": "end", class: "tick" }, svg, "ha");
   for (const [v, lab] of [[50, "50 ha · laaja raivaus"], [200, "200 ha · YVA-kynnys"]]) {
     if (v > yMax) continue;
     svgEl("line", { x1: L, x2: R, y1: Y(v), y2: Y(v), stroke: "var(--muted)", "stroke-dasharray": "2 4" }, svg);
@@ -718,6 +727,7 @@ function renderSite() {
     el("h2", { text: `Havaitut tilanteet ja yhteydenotot (${k.tilanteet.length})` }),
     el("p", { class: "small", style: "max-width:46rem", text: "Tilanne kokoaa havainnot, joiden perusteella on syytä pyytää asiakirjoja tai viranomaisen arviota. Se ei ole väite rikkomuksesta. Viestipohjat ovat luonnoksia: tarkista ja täydennä ne ja lähetä omalla nimelläsi." }),
     el("div", { class: "cards" }, k.tilanteet.map(t => situationCard(t, k, alerts)))));
+  for (const o of k?.keskeytykset || []) parts.push(stopSection(o, k));
   if (k?.aikajana?.length) parts.push(el("section", { class: "col", style: "max-width:none" },
     el("h2", { text: "Aikajana" }),
     el("p", { class: "small", style: "max-width:46rem", text: "Ylemmällä raidalla ovat ilmoituksiin ja lupiin perustuvat hälytykset, alemmalla satelliittihavaintoihin perustuvat. Vie osoitin merkin päälle nähdäksesi hälytyksen." }),
@@ -769,6 +779,52 @@ function renderSite() {
   parts.push(el("section", { class: "col", style: "max-width:none" }, el("h2", { text: `Hälytykset (${alerts.length})` }), list));
   keepDrafts(view, () => view.replaceChildren(...parts));
   if (k) loadImages(k);
+}
+
+// ---------------------------------------------------------------- keskeytyksen jälkeen
+const STOP_STATE = {
+  muutosta: ["high", "Muutosta keskeytyksen jälkeen"],
+  ei_nakyvaa_muutosta: ["calm", "Ei näkyvää muutosta"],
+  epavarma: ["follow", "Epävarma: ei luotettavaa kuvaa"],
+  ei_aineistoa: ["follow", "Ei vielä kuvia keskeytyksen jälkeen"],
+};
+function stopSection(o, k) {
+  const [cls, label] = STOP_STATE[o.tila] || ["follow", o.tila];
+  const lajiGen = o.laji === "keskeytysmääräys" ? "keskeytysmääräyksen" : "keskeytyskehotuksen";
+  const s2 = o.s2 || {}, s1 = o.s1 || {}, hk = s1.herkkyys;
+  const rows = (s2.kuvat || []).map(r => el("tr", {},
+    el("td", { class: "num", text: fmtD(r.pvm) }), el("td", { class: "num", text: `${fmtHa(r.vyohyke_ha)} ha` }),
+    el("td", { class: "num", text: `${fmtHa(r.kontrolli_ha)} ha` }), el("td", { class: "num", text: `${Math.round(r.peitto * 100)} %` }),
+    el("td", { text: r.muutosta ? "muutosta" : r.luotettava ? "ei muutosta" : "ei luotettava (utu tai pilvet)" })));
+  let s1text;
+  if (!s1.ylilennot_jalkeen) s1text = "Sentinel-1-tutka: ei vielä ylilentoja keskeytyksen jälkeen.";
+  else if (s1.vyohyke_ha == null) s1text = `Sentinel-1-tutka: ${s1.ylilennot_jalkeen} ylilentoa keskeytyksen jälkeen, vertailuun tarvitaan vähintään 3.`;
+  else s1text = `Sentinel-1-tutka (${s1.ylilennot_jalkeen} ylilentoa ${fmtD(o.pvm)}–${fmtD(s1.viimeisin)}, ei riipu pilvistä): takaisinsironnan laskua ${fmtHa(s1.vyohyke_ha)} ha hankevyöhykkeen metsässä, ympäröivässä metsässä samaan alaan suhteutettuna ${fmtHa(s1.kontrolli_ha)} ha${s1.muutosta ? " – selvästi enemmän kuin ympäristössä." : "."}`;
+  let hktext = "Tutkan herkkyyttä ei voitu testata: alueella ei ole aiempaa varmistettua raivausta lumettomalta ajalta.";
+  if (hk) hktext = hk.riittava
+    ? `Herkkyystesti: tutka näki ${Math.round(hk.havaittu_osuus * 100)} % vyöhykkeen aiemmasta raivauksesta (${fmtD(hk.jakso[0])}–${fmtD(hk.jakso[1])}, ${fmtHa(hk.raivattu_ha)} ha; ympäröivässä metsässä ${Math.round(hk.kontrolli_osuus * 100)} %). Tutka erottaa raivauksen tällä alueella, mutta näkee siitä vain osan.`
+    : `Herkkyystesti: tutka näki vain ${Math.round(hk.havaittu_osuus * 100)} % vyöhykkeen aiemmasta raivauksesta (${fmtD(hk.jakso[0])}–${fmtD(hk.jakso[1])}, ${fmtHa(hk.raivattu_ha)} ha). Tällä alueella tutkatulos ei ole luotettava, eikä sitä käytetä johtopäätökseen.`;
+  const pics = el("div", { class: "pics" });
+  for (const key of ["keskeytys_ennen", "keskeytys_jalkeen"]) {
+    const v = k?.kuvat?.[key];
+    if (!v) continue;
+    const fig = picture(v.id, `Sentinel-2 ${v.kuvaus}`);
+    fig.append(el("figcaption", { text: `Sentinel-2 ${v.kuvaus}` }));
+    pics.append(fig);
+  }
+  return el("section", { class: "col", style: "max-width:none" },
+    el("h2", { text: `${lajiGen[0].toUpperCase() + lajiGen.slice(1)} jälkeen` }),
+    el("div", { class: "frame stop" },
+      el("span", { class: `stopchip ${cls}`, text: label }),
+      el("p", { text: `${o.viranomainen} antoi ${fmtD(o.pvm)} ${lajiGen}${o.maaraaika ? ` (määräaika ${fmtD(o.maaraaika)})` : ""}. ${o.kuvaus || ""}` }),
+      o.lahde ? el("div", { class: "links" }, el("a", { href: o.lahde, target: "_blank", rel: "noopener", text: "Lähde" })) : null,
+      el("p", { class: "small", text: `Hankevyöhykkeen metsää, joka oli vielä metsää keskeytyksen alkaessa, verrataan viimeisimpään selkeään kuvaan ennen keskeytystä (${s2.vertailukuva ? fmtD(s2.vertailukuva) : "ei kuvaa"}). Kasvillisuuden laskusta on vähennetty vuodenajan vaihtelu, ja tulosta verrataan ympäröivään metsään, jotta utu ja syksyn muutokset eivät näy raivauksena.` }),
+      rows.length ? el("div", { class: "scroll" }, el("table", { class: "data" },
+        el("thead", {}, el("tr", {}, ["Sentinel-2-kuva", "Lasku vyöhykkeellä", "Ympäröivä metsä", "Näkyvyys", "Tulkinta"].map(t => el("th", { text: t })))),
+        el("tbody", {}, rows))) : el("p", { class: "small", text: "Sentinel-2: ei vielä selkeitä kuvia keskeytyksen jälkeen." }),
+      el("p", { text: s1text }), el("p", { class: "small", text: hktext }),
+      pics.childNodes.length ? pics : null,
+      el("p", { class: "small", text: `Kymmenen metrin tarkkuudella ei näe koneita, murskausta, ojitusta tai pieniä maansiirtoja, eikä kuvista näe, kuka muutoksen teki. Laskettu ${fmtD(o.laskettu)}.` })));
 }
 
 // ---------------------------------------------------------------- tilanteet ja viestipohjat
