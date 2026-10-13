@@ -8,6 +8,7 @@ Hälytyksen tietomalli (JSON) on sopimus käyttöliittymälle; kentät:
   menetelma, sekä tilasta: tyokalu_nki_ensin, tila, huomio"""
 from __future__ import annotations
 
+import functools
 import json
 import logging
 import warnings
@@ -43,7 +44,34 @@ def projects_for(area: config.Area) -> list[dict]:
              "pinta_ala_ha": None if pd.isna(r.pinta_ala_ha) else float(r.pinta_ala_ha),
              "sijainti_tyyppi": r.sijainti_tyyppi,
              "lat": None if pd.isna(r.lat) else float(r.lat), "lon": None if pd.isna(r.lon) else float(r.lon),
-             "rekisteri_url": r.rekisteri_url} for r in h.itertuples()]
+             "rekisteri_url": r.rekisteri_url, "ensimmainen_paatos": _first_decisions().get(r.id)}
+            for r in h.itertuples()]
+
+
+@functools.lru_cache(maxsize=1)
+def _first_decisions() -> dict[str, str]:
+    """Hankkeen varhaisin rekisteriin kirjattu päätös (esim. kaavoitusaloitteen hyväksyminen): milloin hanke
+    viimeistään oli julkisesti tiedossa. Uusimmasta rekisterin latauksesta."""
+    files = sorted((config.ROOT / "data" / "hankkeet").glob("datakeskusrekisteri_*.json"))
+    if not files:
+        return {}
+    out = {}
+    for x in json.loads(files[-1].read_text(encoding="utf-8"))["hankkeet"]:
+        ds = [d["pvm"][:10] for d in (x.get("paatokset") or []) if d.get("pvm")]
+        if ds:
+            out[x["hanke"]["id"]] = min(ds)
+    return out
+
+
+def first_known(projects: list[dict], asof: str | None = None) -> pd.Timestamp | None:
+    """Varhaisin päivä, jolloin jokin alueen hankkeista oli tiedossa; None, jos jollakin hankkeella ei ole päätöksiä
+    viimeistään asof-päivänä (silloin ei voi sanoa, että lupa edelsi hanketta). Takautuvassa ajossa myöhempiä
+    päätöksiä ei vielä tunnettu."""
+    ds = [d if d and (asof is None or d <= str(asof)[:10]) else None
+          for d in (pr.get("ensimmainen_paatos") for pr in projects)]
+    if not ds or not all(ds):
+        return None
+    return pd.Timestamp(min(ds), tz="UTC")
 
 
 def declarations(area: config.Area) -> gpd.GeoDataFrame:
@@ -180,6 +208,13 @@ def level1b(area, perm, decl, projects, p, asof) -> list[dict]:
                    "todennäköisesti ole metsän muuttamisesta; prioriteetti on seuranta.")
         else:
             maa = (f" Luvan kohdista {sum(known)}/{len(known)} oli ennen päätöstä metsää (Sentinel-2, kesän NDVI ja BSI).")
+        # Lupa selvästi ennen kuin hanke oli tiedossa: luultavasti muu hanke (Petäjävesi: akkuvarasto)
+        known_from = first_known(projects, asof)
+        before = (known_from is not None
+                  and grp.pvm.max() < known_from - pd.Timedelta(days=p.get("l1b_before_project_days", 90)))
+        ennen = (f" Luvat on myönnetty yli {p.get('l1b_before_project_days', 90)} päivää ennen hankkeen ensimmäistä "
+                 f"datakeskusrekisteriin kirjattua päätöstä ({_fmt_d(known_from)}). Ne voivat liittyä muuhun hankkeeseen "
+                 f"tai hankkeen varhaiseen vaiheeseen; prioriteetti on seuranta." if before else "")
         d0, d1 = _fmt_d(grp.pvm.min()), _fmt_d(grp.pvm.max())
         paivat = f"Päätös {d0}" if d0 == d1 else f"Päätökset {d0}–{d1}"
         out.append({
@@ -188,7 +223,7 @@ def level1b(area, perm, decl, projects, p, asof) -> list[dict]:
             "otsikko": f"Rakentamislupia tarkastelualueella: {len(grp)} kpl, {_fmt_ha(m2)} m² ({hanke})",
             "kuvaus": (f"Rakennetun ympäristön tietojärjestelmään (Ryhti) on kirjattu hankkeen tarkastelualueelle {len(grp)} "
                        f"rakentamislupaa, yhteensä noin {_fmt_ha(m2)} m² kerrosalaa. {paivat}; toimenpiteet: {lajit}.{vaihe} Avoimesta luokituksesta ei näe "
-                       f"rakennusten tarkkaa käyttötarkoitusta, eikä lupa kerro, onko rakentaminen alkanut.{maa}"),
+                       f"rakennusten tarkkaa käyttötarkoitusta, eikä lupa kerro, onko rakentaminen alkanut.{maa}{ennen}"),
             "jatkotoimi": ("Lupapäätökset ovat julkisia asiakirjoja: pyydä ne kunnan rakennusvalvonnasta. Selvitä, "
                            "liittyvätkö luvat hankkeeseen ja missä vaiheessa hankkeen YVA-menettely oli lupapäätösten aikaan."),
             "tapahtuma_pvm": str(grp.pvm.min().date()),
@@ -197,7 +232,8 @@ def level1b(area, perm, decl, projects, p, asof) -> list[dict]:
                           + (["hankevyohykkeella"] if in_zone else [])
                           + (["maisemaa_muuttava_toimenpide"] if landscape else [])
                           + (["metsamaalla"] if known and any(known) else []),
-            "prioriteetti": "seuranta" if open_land else "korkea",
+            "prioriteetti": "seuranta" if open_land or before else "korkea",
+            "ennen_hanketta": before,
             "hanke": projects, "geometria": _wgs(grp.union_all().buffer(25), area.crs),
             "todisteet": [{"lahde": "Ryhti, rakentamisluvat (Syke, CC BY 4.0)", "tunniste": None, "url": RYHTI_URL,
                            "kuvaus": f"päätös {_fmt_d(r.pvm)}, {ACTION.get(r.toimenpide, r.toimenpide)}, "
@@ -208,7 +244,9 @@ def level1b(area, perm, decl, projects, p, asof) -> list[dict]:
                           f"Luvat ryhmitellään {config.params()['cluster']['buffer_m']} m:n etäisyydellä; ryhmä ≥ "
                           f"{p['l1b_min_m2']} m² kerrosalaa tai maisemaa muuttava toimenpide. Prioriteetti seuranta, jos kaikki "
                           f"kohdat olivat päätöstä edeltävänä kesänä avointa maata (30 m säteellä ei NDVI ≥ "
-                          f"{p['l1b_forest_ndvi']} ja BSI ≤ {p['l1b_forest_bsi']}). Takautuvassa testissä lupa "
+                          f"{p['l1b_forest_ndvi']} ja BSI ≤ {p['l1b_forest_bsi']}), tai jos luvat ovat yli "
+                          f"{p.get('l1b_before_project_days', 90)} päivää vanhempia kuin hankkeen ensimmäinen päätös "
+                          f"datakeskusrekisterissä. Takautuvassa testissä lupa "
                           f"oletetaan tunnetuksi Ryhdin muokkausaikaleimasta (myöhäisin mahdollinen)."),
         })
     return out

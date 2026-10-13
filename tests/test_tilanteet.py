@@ -60,3 +60,29 @@ def test_nothing_when_yva_finished_and_small(monkeypatch):
     decl = _decl([_row("a", 30, box(0, 0, 500, 600))])
     kinds = _setup(monkeypatch, "yva_paattynyt", decl, [])
     assert kinds({"viikot": ["2026-05-01"], "vyohyke": [10.0]}) == set()
+
+
+def _lupa(ennen):
+    return {"id": "x:1b:a", "taso": 1, "tyyppi": "lupasignaali", "pinta_alan_lahde": "ilmoitettu", "pinta_ala_ha": None,
+            "tapahtuma_pvm": "2025-12-03", "korotukset": ["yva_kesken", "hankevyohykkeella", "metsamaalla"],
+            "prioriteetti": "seuranta" if ennen else "korkea", "ennen_hanketta": ennen, "otsikko": "Lupia (Hanke)",
+            "kuvaus": "Lupia. Avoimesta luokituksesta ei näe."}
+
+
+def test_permit_before_project_is_not_a_situation(monkeypatch):
+    decl = _decl([_row("a", 3, box(0, 0, 100, 100))])
+    assert "lupa_ennen_yva" in _setup(monkeypatch, "kaavoitus", decl, [_lupa(False)])()
+    assert "lupa_ennen_yva" not in _setup(monkeypatch, "kaavoitus", decl, [_lupa(True)])()
+
+
+def test_first_known_needs_dates_for_all_projects():
+    assert alerts.first_known([{"ensimmainen_paatos": "2026-06-09"}, {"ensimmainen_paatos": "2026-06-16"}]) \
+        == pd.Timestamp("2026-06-09", tz="UTC")
+    assert alerts.first_known([{"ensimmainen_paatos": "2026-06-09"}, {"ensimmainen_paatos": None}]) is None
+    assert alerts.first_known([]) is None
+
+
+def test_first_known_ignores_later_decisions_in_retro_run():
+    pr = [{"ensimmainen_paatos": "2026-06-09"}]
+    assert alerts.first_known(pr, "2025-09-10") is None
+    assert alerts.first_known(pr, "2026-10-13") == pd.Timestamp("2026-06-09", tz="UTC")

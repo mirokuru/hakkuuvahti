@@ -12,7 +12,8 @@ Tilanteet:
   tavallinen_puuttomaksi   tavallisena hakkuuna ilmoitettu hankkeen sijainti on jäänyt puuttomaksi (taso B)
   raivaus_ilman_lupaa      raivausta hankevyöhykkeellä, mutta Ryhdissä ei ole vyöhykkeelle rakentamislupia
   muutos_ennen_ilmoitusta  vahvistettu muutos alkoi ilmoitusalueella ennen kuin ilmoitus saapui
-  lupa_ennen_yva           rakentamislupia metsämaalle, kun YVA tai kaava on kesken
+  lupa_ennen_yva           rakentamislupia metsämaalle, kun YVA tai kaava on kesken (ei lupia, jotka edeltävät
+                           hanketta, ks. alerts.first_known)
   muutos_keskeytyksen_jalkeen  metsänpeitteen muutos viranomaisen keskeytyskehotuksen tai -määräyksen
                            jälkeen (keskeytys.py, config/keskeytykset.yaml)"""
 from __future__ import annotations
@@ -196,7 +197,8 @@ def detect(area_name: str, current: list[dict] | None = None, sarja: dict | None
 
     # 6. Rakentamislupa ennen YVA:n päättymistä
     for a in current:
-        if a.get("tyyppi") == "lupasignaali" and vaihe and "metsamaalla" in a["korotukset"] and "hankevyohykkeella" in a["korotukset"]:
+        if (a.get("tyyppi") == "lupasignaali" and vaihe and "metsamaalla" in a["korotukset"] and "hankevyohykkeella" in a["korotukset"]
+                and not a.get("ennen_hanketta")):
             add("lupa_ennen_yva", f"Rakentamislupia metsämaalle ennen YVA:n päättymistä ({hanke})",
                 (f"Hankevyöhykkeelle on kirjattu rakentamislupia kohtiin, jotka olivat ennen päätöstä metsää, vaikka "
                  f"hankkeen ympäristövaikutusten arviointi ei rekisterin mukaan ole päättynyt (vaihe: {vaihe}). Avoimesta luokituksesta ei näe, "
