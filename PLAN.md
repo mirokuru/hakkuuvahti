@@ -560,6 +560,21 @@ signaali yhdistetään muuhun tietoon (yhtiön toimiala, kunnan kaavoitusaloite)
 - Avoimia asioita: sivulta puuttuvat vanhentuneiden hälytysten poisto (hälytys, joka ei enää ole voimassa, jää näkyviin) ja kuvat
   (Sentinel-2-rajaukset assets-kyvyllä).
 
+### Viestipohjien lakiviitteet (tarkistettu 2026-10-13, Finlexin avoin data)
+- **YVA-laki (252/2017)** 25 §: lupaa hankkeen toteuttamiseen ei saa myöntää ennen arviointiselostusta ja perusteltua
+  päätelmää. 35 §: jos toteuttaminen ei edellytä lupaa ja siihen ryhdytään ennen arviointia, toteuttaminen voidaan
+  uhkasakon uhalla määrätä keskeytettäväksi. 34 §: valittaja voi vedota arvioinnin puuttumiseen lupapäätöksestä
+  valittaessa. Yhdistyksen vireillepano-oikeutta YVA-laissa ei ole; selvityspyyntö on vapaamuotoinen. Finlexin
+  ajantasainen teksti (2025-06-27) nimeää vielä ELY-keskuksen; tehtävät siirtyivät LVV:lle 1.1.2026 (819/2025 ym.).
+- **Rakentamislaki (751/2023)** 109 §: puiden kaataminen, kaivaminen ja louhinta ennen rakennustyön aloittamista on
+  ilmoitettava rakennusvalvontaan etukäteen, ja maisematyölupaa koskevia säännöksiä noudatetaan. 53 §: maisematyölupa
+  (toimenpiderajoitus asemakaava-alueella ja tietyin ehdoin yleiskaava-alueella). 146 §: työn keskeyttäminen,
+  147 §: uhkasakko ja teettämisuhka.
+- **Ympäristönsuojelulaki (527/2014)** 186 §: rekisteröidyllä yhdistyksellä on vireillepano-oikeus, mutta vain
+  pilaantumista koskevissa valvonta-asioissa (175, 176, 180, 181 §). Puiden kaataminen ei yleensä ole pilaantumista,
+  joten pohjissa ei viitata siihen.
+- Kuntien kirjaamo-osoitteita ei ole lisätty pohjiin; ohje on "kunnan kirjaamo, osoite kunnan verkkosivuilta".
+
 ### Seuraavaksi
 2. **Taso B:n positiivinen validointi** rakenteilla olevilla hankkeilla, kun niiden data valmistuu.
 3. **Hälytyslista käyttäjille:** sivu, jossa ovat kaikkien alueiden hälytykset prioriteetin mukaan, kartat ja ohje
