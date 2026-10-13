@@ -525,6 +525,7 @@ signaali yhdistetään muuhun tietoon (yhtiön toimiala, kunnan kaavoitusaloite)
    alueet, joilla on jo paperisignaali, sitten alueet, joilla YVA tai kaava on kesken. Vähämetsäiset (< 30 % metsää)
    siirtyvät loppuun. Kun viiteaineistot on haettu kaikille alueille, haku käynnistetään uudelleen tässä järjestyksessä
    skriptillä `run2.sh`. Siinä kunkin alueen analyysi ajetaan heti haun jälkeen, yksi kerrallaan.
+   **Käynnistetty 2026-10-13 klo 10.05.** Vähämetsäisiä 10, kärjessä Pyhäjoki 2, Toholampi, Keminmaa ja Vaala 3.
 
 ### Seuraavaksi
 2. **Taso B:n positiivinen validointi** rakenteilla olevilla hankkeilla, kun niiden data valmistuu.
