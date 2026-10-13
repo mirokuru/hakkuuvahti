@@ -180,13 +180,14 @@ def level1b(area, perm, decl, projects, p, asof) -> list[dict]:
                    "todennäköisesti ole metsän muuttamisesta; prioriteetti on seuranta.")
         else:
             maa = (f" Luvan kohdista {sum(known)}/{len(known)} oli ennen päätöstä metsää (Sentinel-2, kesän NDVI ja BSI).")
+        d0, d1 = _fmt_d(grp.pvm.min()), _fmt_d(grp.pvm.max())
+        paivat = f"Päätös {d0}" if d0 == d1 else f"Päätökset {d0}–{d1}"
         out.append({
             "id": f"{area.name}:1b:{anchor}",
             "alue": area.name, "taso": 1, "tyyppi": "lupasignaali",
             "otsikko": f"Rakentamislupia tarkastelualueella: {len(grp)} kpl, {_fmt_ha(m2)} m² ({hanke})",
             "kuvaus": (f"Rakennetun ympäristön tietojärjestelmään (Ryhti) on kirjattu hankkeen tarkastelualueelle {len(grp)} "
-                       f"rakentamislupaa, yhteensä noin {_fmt_ha(m2)} m² kerrosalaa. Päätökset {_fmt_d(grp.pvm.min())}–"
-                       f"{_fmt_d(grp.pvm.max())}; toimenpiteet: {lajit}.{vaihe} Avoimesta luokituksesta ei näe "
+                       f"rakentamislupaa, yhteensä noin {_fmt_ha(m2)} m² kerrosalaa. {paivat}; toimenpiteet: {lajit}.{vaihe} Avoimesta luokituksesta ei näe "
                        f"rakennusten tarkkaa käyttötarkoitusta, eikä lupa kerro, onko rakentaminen alkanut.{maa}"),
             "jatkotoimi": ("Lupapäätökset ovat julkisia asiakirjoja: pyydä ne kunnan rakennusvalvonnasta. Selvitä, "
                            "liittyvätkö luvat hankkeeseen ja missä vaiheessa hankkeen YVA-menettely oli lupapäätösten aikaan."),
