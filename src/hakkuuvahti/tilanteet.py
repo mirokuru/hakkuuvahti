@@ -93,9 +93,9 @@ def detect(area_name: str, current: list[dict] | None = None, sarja: dict | None
                              f"{alerts._fmt_ha(hi)} ha (Sentinel-2, tilanne {alerts._fmt_d(a['tapahtuma_pvm'])}).")
         for a in sat:
             perusteet.append(f"{a['otsikko'].split(' (')[0]} (alkoi {alerts._fmt_d(a['tapahtuma_pvm'])}).")
-        add("raivaus_ennen_yva", f"Laajaa metsän raivausta, vaikka YVA on kesken ({hanke})",
-            ("Hankealueella näkyy laaja metsänpeitteen muutos, vaikka hankkeen ympäristövaikutusten arviointi on "
-             "rekisterin mukaan kesken. YVA-lain mukaan arviointi tehdään ennen hankkeen toteuttamista; sen, "
+        add("raivaus_ennen_yva", f"Laajaa metsän raivausta ennen YVA:n päättymistä ({hanke})",
+            (f"Hankealueella näkyy laaja metsänpeitteen muutos, vaikka hankkeen ympäristövaikutusten arviointi ei "
+             f"rekisterin mukaan ole päättynyt (vaihe: {vaihe}). YVA-lain mukaan arviointi tehdään ennen hankkeen toteuttamista; sen, "
              "kuuluuko raivaus hankkeen toteuttamiseen, arvioi viranomainen."),
             perusteet, ["lvv", "rakennusvalvonta", "vinkki"], today, l4h + sat)
 
@@ -170,12 +170,19 @@ def detect(area_name: str, current: list[dict] | None = None, sarja: dict | None
         early = []
         for r in cand.itertuples():
             m = features.rasterize([(r.geometry, 1)], out_shape=first.shape, transform=tr).astype(bool)
+            # Aiempi ilmoitus (3 v) samalla kohdalla selittää muutoksen: esim. tavallinen avohakkuu, jonka
+            # alueelle tehdään myöhemmin uusi ilmoitus (Pyhäjärvi: 2023 avohakkuu, 2026 uudet ilmoitukset)
+            prev = decl[(decl.saapui < r.saapui) & (decl.saapui >= r.saapui - pd.DateOffset(years=3))
+                        & decl.intersects(r.geometry)]
+            if len(prev):
+                m &= ~features.rasterize([(g, 1) for g in prev.geometry], out_shape=first.shape, transform=tr).astype(bool)
             arrival = (r.saapui - e).days
             with np.errstate(invalid="ignore"):
                 hit = m & np.isfinite(conf) & (first < arrival - s.get("before_days", 0))
             ha = float(hit.sum() * px)
             if ha >= s.get("before_ha", 5) and ha >= 0.1 * r.ha:
-                d0 = e + pd.Timedelta(days=float(np.nanmin(first[hit])))
+                # Alkupäivä muutoksen valtaosasta (mediaani), ei yksittäisestä varhaisimmasta pikselistä (talvikohina)
+                d0 = e + pd.Timedelta(days=float(np.nanmedian(first[hit])))
                 early.append((r, ha, d0))
         if early:
             perusteet = [f"Ilmoitus {r.FORESTUSEDECLARATIONNUMBER} ({alerts._fmt_ha(r.ha)} ha) saapui "
@@ -190,9 +197,9 @@ def detect(area_name: str, current: list[dict] | None = None, sarja: dict | None
     # 6. Rakentamislupa ennen YVA:n päättymistä
     for a in current:
         if a.get("tyyppi") == "lupasignaali" and vaihe and "metsamaalla" in a["korotukset"] and "hankevyohykkeella" in a["korotukset"]:
-            add("lupa_ennen_yva", f"Rakentamislupia metsämaalle, vaikka YVA on kesken ({hanke})",
-                ("Hankevyöhykkeelle on kirjattu rakentamislupia kohtiin, jotka olivat ennen päätöstä metsää, vaikka "
-                 "hankkeen ympäristövaikutusten arviointi on rekisterin mukaan kesken. Avoimesta luokituksesta ei näe, "
+            add("lupa_ennen_yva", f"Rakentamislupia metsämaalle ennen YVA:n päättymistä ({hanke})",
+                (f"Hankevyöhykkeelle on kirjattu rakentamislupia kohtiin, jotka olivat ennen päätöstä metsää, vaikka "
+                 f"hankkeen ympäristövaikutusten arviointi ei rekisterin mukaan ole päättynyt (vaihe: {vaihe}). Avoimesta luokituksesta ei näe, "
                  "liittyvätkö luvat hankkeeseen."),
                 [f"Datakeskusrekisterin mukaan hankkeen vaihe on {vaihe}.", a["kuvaus"].split(" Avoimesta")[0]],
                 ["rakennusvalvonta", "lvv"], a["tapahtuma_pvm"], [a])
