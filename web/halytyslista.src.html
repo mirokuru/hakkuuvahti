@@ -723,11 +723,11 @@ function renderSite() {
       (k?.rekisteri_url || h?.rekisteri_url) ? el("a", { href: k?.rekisteri_url || h?.rekisteri_url, target: "_blank", rel: "noopener", text: "Hanke datakeskusrekisterissä" }) : null),
     el("p", { class: "small", text: `Laskettu ${fmtD(k?.laskettu)}. Kyse on havainnoista ja vihjeistä. Toimenpiteiden laillisuuden arvioi viranomainen.` })));
   parts.push(keyFigures(k || {}, alerts));
+  for (const o of k?.keskeytykset || []) parts.push(stopSection(o, k));
   if (k?.tilanteet?.length) parts.push(el("section", { class: "col", style: "max-width:none" },
     el("h2", { text: `Havaitut tilanteet ja yhteydenotot (${k.tilanteet.length})` }),
     el("p", { class: "small", style: "max-width:46rem", text: "Tilanne kokoaa havainnot, joiden perusteella on syytä pyytää asiakirjoja tai viranomaisen arviota. Se ei ole väite rikkomuksesta. Viestipohjat ovat luonnoksia: tarkista ja täydennä ne ja lähetä omalla nimelläsi." }),
     el("div", { class: "cards" }, k.tilanteet.map(t => situationCard(t, k, alerts)))));
-  for (const o of k?.keskeytykset || []) parts.push(stopSection(o, k));
   if (k?.aikajana?.length) parts.push(el("section", { class: "col", style: "max-width:none" },
     el("h2", { text: "Aikajana" }),
     el("p", { class: "small", style: "max-width:46rem", text: "Ylemmällä raidalla ovat ilmoituksiin ja lupiin perustuvat hälytykset, alemmalla satelliittihavaintoihin perustuvat. Vie osoitin merkin päälle nähdäksesi hälytyksen." }),
