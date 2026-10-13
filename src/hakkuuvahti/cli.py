@@ -17,6 +17,8 @@ def main(argv: list[str] | None = None) -> int:
     f.add_argument("--sensor", choices=["s2", "s1", "all"], default="all")
     pr = sub.add_parser("projects", help="päivitä hankelista datakeskusrekisteristä -> config/watchlist.yaml")
     pr.add_argument("--force", action="store_true", help="lataa uudelleen, vaikka tämän päivän kopio on jo")
+    tg = sub.add_parser("triage", help="esiseula: hankelistan hakujärjestys -> out/watchlist/jarjestys.csv")
+    tg.add_argument("--min-forest", type=float, default=0.3, help="vähämetsäinen, jos metsää alle tämän osuuden")
     r = sub.add_parser("ref", help="hae viranomaisaineistot alueelle")
     r.add_argument("area")
     c = sub.add_parser("change", help="pohjataso + muutostunnistus")
@@ -62,6 +64,12 @@ def main(argv: list[str] | None = None) -> int:
         from . import fetch_ref
 
         fetch_ref.run(args.area)
+        return 0
+    if args.cmd == "triage":
+        from . import triage
+
+        df = triage.run(args.min_forest)
+        print(df.to_string(index=False))
         return 0
     if args.cmd == "update":
         from . import alerts, change, fetch_ref, fetch_s1, fetch_s2

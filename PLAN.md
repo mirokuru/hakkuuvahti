@@ -502,3 +502,42 @@ ja lisää niille tarkastelualueen ennen maastotöitä. Seuranta tapahtuu sen j�
 
 **Varaus:** monesta maakaupasta ei tule hanketta, ja kauppoja tehdään muihinkin tarkoituksiin. Siksi
 signaali yhdistetään muuhun tietoon (yhtiön toimiala, kunnan kaavoitusaloite) ennen kuin alue lisätään listaan.
+
+---
+
+## 13. Tilanne ja suunnitelma (2026-10-13)
+
+### Tehty
+- **Validointi neljällä alueella:**
+  - Muhos ja Kajaani (hankkeet) löytyivät.
+  - Vaala (tuleva hanke) ja Puolanka (kontrolli) eivät antaneet tason 4 hälytyksiä.
+- **Hälytystasot:**
+  - Taso 1: metsänkäyttöilmoitukset ja **lupasignaali** Ryhdin rakentamisluvista. Kajaanissa lupasignaali olisi tullut
+    10.9.2025, viisi kuukautta ennen hakkuuilmoitusta.
+  - Taso 2: prioriteetti `korkea` tai `seuranta`. Tavallinen hakkuuilmoitus ei laske prioriteettia pois.
+  - Taso 4: havaittu ala vaihteluvälinä. "Ylittää" vain, jos alaraja ylittää kynnyksen.
+  - Taso B: pysyvä muutos.
+- **Tietosuoja:** kiinteistötunnukset poistetaan Ryhti-aineistoista jo haettaessa.
+- **Hankelistan 101 alueen haku on käynnissä** (`out/watchlist/`, `progress.log`).
+
+### Käynnissä
+1. **Esiseula** (`hakkuuvahti triage` → `out/watchlist/jarjestys.csv`) järjestää hakujonon. Ensin tulevat metsäiset
+   alueet, joilla on jo paperisignaali, sitten alueet, joilla YVA tai kaava on kesken. Vähämetsäiset (< 30 % metsää)
+   siirtyvät loppuun. Kun viiteaineistot on haettu kaikille alueille, haku käynnistetään uudelleen tässä järjestyksessä
+   skriptillä `run2.sh`. Siinä kunkin alueen analyysi ajetaan heti haun jälkeen, yksi kerrallaan.
+
+### Seuraavaksi
+2. **Taso B:n positiivinen validointi** rakenteilla olevilla hankkeilla, kun niiden data valmistuu.
+3. **Hälytyslista käyttäjille:** sivu, jossa ovat kaikkien alueiden hälytykset prioriteetin mukaan, kartat ja ohje
+   "miten luet hälytyksen" (yhtenäisyys, pysyvyys, vaihteluväli, puuttuvat luvat).
+4. **Säännöllinen ajo** kahdesti viikossa (vain uusin kuukausi) ja ilmoitus uusista hälytyksistä.
+5. **Lisälähteet:**
+   - YVA-hankelista (ymparisto.fi; käyttöehdot ensin)
+   - MML:n rakennukset tason B tueksi
+   - kuntien asemakaavat (Ryhdissä vasta Savo)
+   - Energiaviraston hankeluvat
+   - 25 sijainnittoman hankkeen paikannus
+6. **Myöhemmin:**
+   - taso 3 (A) hälytykseksi
+   - kiinteistöjaotuksen tilannekuvat (§12)
+   - Planetary Computerin vertailu hiljaisella verkolla
