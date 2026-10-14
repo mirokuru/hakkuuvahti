@@ -96,7 +96,7 @@ function Seg({ label, value, set, opts }: { label: string; value: string; set: (
   );
 }
 
-function Coverage({ k }: { k: Kattavuus }) {
+export function Coverage({ k }: { k: Kattavuus }) {
   const n = k.analysoitu.length, all = k.alueita;
   return (
     <div className="coverage">
@@ -113,13 +113,13 @@ function Coverage({ k }: { k: Kattavuus }) {
 }
 
 // ---------------------------------------------------------------- yleiskartta (ETRS-TM35FIN, km)
-type AreaDot = { alue: string; nimi: string; km: [number, number]; n: number; high: boolean };
+export type AreaDot = { alue: string; nimi: string; km: [number, number]; n: number; high: boolean };
 const MAP = { x0: 60, x1: 760, y0: 6600, y1: 7800, w: 600, h: 1220 };
 const px = ([x, y]: number[]) => [((x - MAP.x0) / (MAP.x1 - MAP.x0)) * MAP.w, ((MAP.y1 - y) / (MAP.y1 - MAP.y0)) * MAP.h];
 const LAND = (suomi as { coordinates: number[][][][] }).coordinates.map(
   (poly) => poly[0].map((p, i) => (i ? "L" : "M") + px(p).map((v) => v.toFixed(1)).join(" ")).join("") + "Z");
 
-function areasOf(alerts: CardAlert[], byKohde: Map<string, KohdeLyhyt>): Map<string, AreaDot> {
+export function areasOf(alerts: CardAlert[], byKohde: Map<string, KohdeLyhyt>): Map<string, AreaDot> {
   const out = new Map<string, AreaDot>();
   for (const a of alerts) {
     if (!a.keskipiste_km) continue;
@@ -131,7 +131,7 @@ function areasOf(alerts: CardAlert[], byKohde: Map<string, KohdeLyhyt>): Map<str
   return out;
 }
 
-function FinlandMap({ areas }: { areas: AreaDot[] }) {
+export function FinlandMap({ areas }: { areas: AreaDot[] }) {
   const router = useRouter();
   const list = [...areas].sort((a, b) => Number(a.high) - Number(b.high)); // korkeat päällimmäisiksi
   return (
