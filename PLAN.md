@@ -592,9 +592,8 @@ signaali yhdistetään muuhun tietoon (yhtiön toimiala, kunnan kaavoitusaloite)
   Drone-kuvissa työt näyttivät loppuneen heti kehotuksen jälkeen (vrt. oma tulos: Muhos ei näkyvää muutosta).
 - **Vertailu omiin lukuihin:**
   - Otanmäki: havaittu 180–226 ha (9.9.) ja yhtiön alle 200 ha sopivat yhteen. Ilmoitettu 307 ha ≠ kaadettu.
-  - Muhos: havaittu 406–544 ha ilmoitusalueilla vs. yhtiön 330 ha. **Selvitettävä:** sisältääkö havainto
-    aiempien omistajien hakkuita, pintamaan poistoa jo puuttomalta maalta tai ilmoitusalueiden ulkopuolista muutosta.
-    Kuvaus "havaittu metsänpeitteen muutos" ei väitä kaatajaa, mutta ero kannattaa ymmärtää ennen pilottia.
+  - Muhos: havaittu 406–544 ha vs. yhtiön 330 ha. Selvitetty jo (ks. lainsäädäntöideat, kohta 4): 330 ha on
+    pääalue, ja vahvistettua muutosta oli 1.7.2026 mennessä 335 ha; raivaus jatkui sen jälkeen.
 - **Syken Tarkka** (tarkka.syke.fi): katselupalvelu Syken avoimille satelliittiaineistoille. Maalle vain
   Sentinel-2/Landsat-todellisvärikuvat (sama Copernicus-data, jota haemme itse); muut tuotteet ovat vesistöjä
   (levä, sameus, klorofylli, SST) ja SAR. Ei maanpeitteen muutostuotetta. Julkinen WMS
