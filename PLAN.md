@@ -586,6 +586,24 @@ signaali yhdistetään muuhun tietoon (yhtiön toimiala, kunnan kaavoitusaloite)
   joten pohjissa ei viitata siihen.
 - Kuntien kirjaamo-osoitteita ei ole lisätty pohjiin; ohje on "kunnan kirjaamo, osoite kunnan verkkosivuilta".
 
+### Uutisvertailu ja Syken Tarkka (2026-10-14)
+- **Yle 7.10. ja 8.10.2026** (74-20250288, 74-20250418): Googlen mukaan Muhoksella on kaadettu noin 330 ha ja
+  Otanmäessä hieman alle 200 ha. Muhokselle istutetaan 130 ha. Muhoksen datakeskuksesta on poliisin esitutkinta.
+  Drone-kuvissa työt näyttivät loppuneen heti kehotuksen jälkeen (vrt. oma tulos: Muhos ei näkyvää muutosta).
+- **Vertailu omiin lukuihin:**
+  - Otanmäki: havaittu 180–226 ha (9.9.) ja yhtiön alle 200 ha sopivat yhteen. Ilmoitettu 307 ha ≠ kaadettu.
+  - Muhos: havaittu 406–544 ha ilmoitusalueilla vs. yhtiön 330 ha. **Selvitettävä:** sisältääkö havainto
+    aiempien omistajien hakkuita, pintamaan poistoa jo puuttomalta maalta tai ilmoitusalueiden ulkopuolista muutosta.
+    Kuvaus "havaittu metsänpeitteen muutos" ei väitä kaatajaa, mutta ero kannattaa ymmärtää ennen pilottia.
+- **Syken Tarkka** (tarkka.syke.fi): katselupalvelu Syken avoimille satelliittiaineistoille. Maalle vain
+  Sentinel-2/Landsat-todellisvärikuvat (sama Copernicus-data, jota haemme itse); muut tuotteet ovat vesistöjä
+  (levä, sameus, klorofylli, SST) ja SAR. Ei maanpeitteen muutostuotetta. Julkinen WMS
+  (`geoserver2.ymparisto.fi/geoserver/eo/wms`) sisältää vain vesituotteita; todellisvärikuvat tulevat
+  dokumentoimattomasta `tarkkaapi`:sta. Sovellus ei näytä tukevan pysyviä linkkejä (sijainti + päivä).
+  - **Hyöty:** riippumaton, viranomaisen ylläpitämä tarkistuspaikka käyttäjille (Yle käytti Tarkan kuvia
+    Otanmäestä). Kohdenäkymään voi lisätä ohjeen "tarkista itse Tarkassa: päivä + koordinaatit".
+  - Ei tarvita tunnistukseen: oma S2 L2A -ketju pilvimaskeineen on tarkempi ja automatisoitavissa.
+
 ### Seuraavaksi
 2. **Taso B:n positiivinen validointi** rakenteilla olevilla hankkeilla, kun niiden data valmistuu.
 3. **Hälytyslista käyttäjille:** sivu, jossa ovat kaikkien alueiden hälytykset prioriteetin mukaan, kartat ja ohje
