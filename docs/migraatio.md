@@ -18,7 +18,7 @@ analyysin ajastetusti.
   Analyysi ajetaan yksi alue kerrallaan muistin takia (läppärissä 15 Gt RAM, 8 ydintä). Ensihaku 30–70 min/alue.
 - Sivu: `web/halytyslista.src.html` (yksi tiedosto, vanilla JS) + `web/build.py`. Tietokannan kokoelmat `halytykset`,
   `kohteet`, `kuvat` (data-URI-JPEG:t), `meta/kattavuus` ja käyttäjien `tilat`; palaute artifactin kommentteina.
-- Repolla ei ole etärepoa (git remote puuttuu).
+- Etärepo: `git@github.com:mirokuru/hakkuuvahti.git` (yksityinen, haara `main`, 14.10.2026).
 
 ## Arkkitehtuuri (ehdotus)
 
