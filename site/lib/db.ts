@@ -7,7 +7,9 @@ const g = globalThis as { hvPool?: Pool };
 
 export function db(): Pool {
   if (!g.hvPool) {
-    g.hvPool = new Pool({ connectionString: process.env.DATABASE_URL, max: 5 });
+    // Neonin osoitteessa on sslmode=require, jota pg käsittelee kuten verify-full: sanotaan se suoraan (ei varoitusta)
+    const url = process.env.DATABASE_URL?.replace("sslmode=require", "sslmode=verify-full");
+    g.hvPool = new Pool({ connectionString: url, max: 5, connectionTimeoutMillis: 10_000 });
     attachDatabasePool(g.hvPool);
   }
   return g.hvPool;

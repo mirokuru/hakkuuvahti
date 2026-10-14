@@ -39,3 +39,8 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# Neon-integraation asentamat agenttitaidot
+/.agents
+/.claude
+/skills-lock.json
