@@ -845,19 +845,29 @@ def run(area_name: str, asof: str | None = None) -> list[dict]:
     return alerts
 
 
-def backtest(area_name: str, start: str, end: str, step_days: int = 7) -> pd.DataFrame:
-    """Milloin kukin hälytys olisi syntynyt ensimmäisen kerran, jos työkalu olisi ajettu viikoittain."""
-    first: dict[str, tuple[str, dict]] = {}
+def backtest_steps(area_name: str, dates, first: dict | None = None) -> dict[str, tuple[str, dict]]:
+    """Takautuvat ajot annettuina päivinä. first = {id: (ensimmäinen ajopäivä, hälytys)}; aiemmista
+    askelista jatkettaessa annetaan niiden tulos (järjestys säilytettävä, _stable_ids nojaa siihen)."""
+    first = dict(first or {})
     lg = logging.getLogger(__name__)
     level = lg.level
     lg.setLevel(logging.WARNING)
     try:
-        for d in pd.date_range(start, end, freq=f"{step_days}D"):
+        for d in dates:
             for a in _stable_ids(run(area_name, asof=str(d.date())), [a for _, a in first.values()]):
                 first.setdefault(a["id"], (str(d.date()), a))
     finally:
         lg.setLevel(level)
+    return first
+
+
+def backtest_frame(first: dict[str, tuple[str, dict]]) -> pd.DataFrame:
     rows = [{"ensimmainen_ajo": d, "taso": a["taso"], "tapahtuma": a["tapahtuma_pvm"], "otsikko": a["otsikko"],
              "korotukset": ",".join(a["korotukset"]), "prioriteetti": a["prioriteetti"], "tyyppi": a["tyyppi"],
              "lahde": a["pinta_alan_lahde"]} for d, a in first.values()]
     return pd.DataFrame(rows).sort_values(["ensimmainen_ajo", "taso"]) if rows else pd.DataFrame()
+
+
+def backtest(area_name: str, start: str, end: str, step_days: int = 7) -> pd.DataFrame:
+    """Milloin kukin hälytys olisi syntynyt ensimmäisen kerran, jos työkalu olisi ajettu viikoittain."""
+    return backtest_frame(backtest_steps(area_name, pd.date_range(start, end, freq=f"{step_days}D")))

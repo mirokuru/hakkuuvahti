@@ -116,8 +116,43 @@ def images(area, zone, first_change) -> dict:
     return files
 
 
-def timeline(area_name: str) -> list[dict]:
-    df = alerts.backtest(area_name, START, str(date.today()), step_days=14)
+STEP_DAYS = 14
+TIMELINE_VERSION = 1
+
+
+def _timeline_key(area) -> str:
+    """Aikajanan välimuisti on voimassa, kun parametrit ja alueen määrittely ovat ennallaan."""
+    import hashlib
+
+    h = hashlib.sha256(f"{TIMELINE_VERSION}|{START}|{STEP_DAYS}|".encode())
+    h.update((config.CONFIG_DIR / "params.yaml").read_bytes())
+    h.update(json.dumps(config.all_areas()[area.name], sort_keys=True, default=str).encode())
+    return h.hexdigest()
+
+
+def timeline(area_name: str, full: bool = False) -> list[dict]:
+    """Takautuvat ajot kahden viikon välein. Askeleet ennen muutosanalyysin tarkistuspistettä
+    (change._checkpoint) eivät muutu, joten niiden tulos luetaan välimuistista (out/<alue>/aikajana_tila.json)
+    ja vain sen jälkeiset askeleet lasketaan. Täysi muutosanalyysi poistaa välimuistin."""
+    from .change import _checkpoint
+
+    area = config.area(area_name)
+    today = pd.Timestamp(date.today())
+    steps = pd.date_range(START, today, freq=f"{STEP_DAYS}D")
+    cutoff = str(_checkpoint(today).start_time.date())
+    cache = area.out_dir / "aikajana_tila.json"
+    key = _timeline_key(area)
+    first, done = {}, None
+    if not full and cache.exists():
+        c = json.loads(cache.read_text())
+        if c["avain"] == key:
+            first, done = {k: tuple(v) for k, v in c["first"].items()}, c["valmis_asti"]
+    todo = steps if done is None else steps[steps >= pd.Timestamp(done)]
+    log.info("%s: aikajana, %d/%d askelta lasketaan", area_name, len(todo), len(steps))
+    first = alerts.backtest_steps(area_name, todo, first)
+    keep = {k: v for k, v in first.items() if v[0] < cutoff}
+    cache.write_text(json.dumps({"avain": key, "valmis_asti": cutoff, "first": keep}, ensure_ascii=False))
+    df = alerts.backtest_frame(first)
     if df.empty:
         return []
     return [{"pvm": r.ensimmainen_ajo, "tapahtuma": r.tapahtuma, "taso": int(r.taso), "tyyppi": r.tyyppi,
@@ -132,7 +167,6 @@ def run(area_name: str) -> dict:
     projects = alerts.projects_for(area)
     decl = alerts.declarations(area)
     zone = _zone(area, decl, projects, p)
-    log.info("%s: aikajana (takautuva ajo kahden viikon välein)", area_name)
     tl = timeline(area_name)
     sr = series(area, zone)
     e = pd.Timestamp("1970-01-01")

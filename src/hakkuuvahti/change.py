@@ -486,6 +486,8 @@ def _run_full(area: config.Area, today: pd.Timestamp, use_s1: bool) -> dict:
     s2max = np.fmax(s2max_cp, _nanmax(sc2[~before], forest.shape))
     _write(area, grid, forest, res, res_s, s2max)
     _save_state(area, today.year, cp, forest, use_s1 and sc1 is not None, bl, res, res_s, s2max_cp, grid)
+    # Vahvistuspäivät voivat muuttua myös ennen tarkistuspistettä: kohdenäkymän aikajana lasketaan alusta
+    (area.out_dir / "aikajana_tila.json").unlink(missing_ok=True)
 
     from . import validate
 
