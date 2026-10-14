@@ -12,7 +12,9 @@ import type { Kohde } from "@/lib/types";
 
 export async function generateStaticParams() {
   const [kohteet, alerts] = await Promise.all([getKohteet(), getAlerts()]);
-  return [...new Set([...kohteet.map((k) => k.alue), ...alerts.map((a) => a.alue)])].map((alue) => ({ alue }));
+  const alueet = [...new Set([...kohteet.map((k) => k.alue), ...alerts.map((a) => a.alue)])];
+  // Cache Components vaatii vähintään yhden reitin; tyhjällä aineistolla varareitti näyttää "ei löytynyt"
+  return (alueet.length ? alueet : ["_"]).map((alue) => ({ alue }));
 }
 
 async function load(alue: string) {
