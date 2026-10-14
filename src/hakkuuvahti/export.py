@@ -44,6 +44,7 @@ def run() -> list[dict]:
             docs.append({"id": doc_id(a["id"]), "data": d})
     _kohteet(now)
     _kattavuus(now)
+    _sivu(now, docs)
     out = config.ROOT / "out" / "halytykset_export.json"
     out.write_text(json.dumps(docs, ensure_ascii=False))
     # Yksi tiedosto per dokumentti tietokantaan kirjoittamista varten (ArtifactData file_path)
@@ -111,3 +112,46 @@ def _kattavuus(now: str) -> None:
     d.mkdir(exist_ok=True)
     (d / "kattavuus.json").write_text(json.dumps(doc, ensure_ascii=False))
     log.info("kattavuus: %d / %d aluetta analysoitu", len(tehty), doc["alueita"])
+
+
+def _sivu(now: str, docs: list[dict]) -> None:
+    """Verkkosivun aineisto (site/, docs/migraatio.md) -> out/sivu/:
+      halytykset.json      kaikki hälytykset (id + kentät)
+      kohteet.json         kohteiden tiivistelmä listanäkymään (ilman aikasarjoja ja kuvia)
+      kohteet/<alue>.json  kohdenäkymän koko aineisto; kuvat viittauksina tiedostoihin
+      kattavuus.json       analysoidut ja odottavat alueet
+      kuvat/<alue>/<laji>.jpg
+    Hakemisto kirjoitetaan kokonaan uudelleen, jotta poistuneet alueet ja kuvat eivät jää sinne."""
+    import shutil
+
+    root = config.ROOT / "out" / "sivu"
+    tmp = root.with_name("sivu.tmp")
+    shutil.rmtree(tmp, ignore_errors=True)
+    (tmp / "kohteet").mkdir(parents=True)
+    (tmp / "halytykset.json").write_text(json.dumps([{"id": d["id"], **d["data"]} for d in docs], ensure_ascii=False))
+    summary = []
+    for name in config.all_areas():
+        area = config.area(name)
+        f = area.out_dir / "kohde.json"
+        if area.role == "negative" or not f.exists():
+            continue
+        doc = json.loads(f.read_text())
+        kuvat = {}
+        for k, v in doc.pop("kuvat", {}).items():
+            img = area.out_dir / v["tiedosto"]
+            if not img.exists():
+                continue
+            rel = f"kuvat/{doc_id(name)}/{k}.jpg"
+            (tmp / rel).parent.mkdir(parents=True, exist_ok=True)
+            shutil.copyfile(img, tmp / rel)
+            kuvat[k] = {"tiedosto": rel, "kuvaus": v["kuvaus"]}
+        doc.update(kuvat=kuvat, viety=now)
+        (tmp / "kohteet" / f"{doc_id(name)}.json").write_text(json.dumps(doc, ensure_ascii=False))
+        summary.append({k: doc.get(k) for k in ("alue", "nimi", "kunta", "vaihe", "keskipiste_km", "laskettu")}
+                       | {"tilanteet": [{"id": t["id"], "otsikko": t["otsikko"], "pvm": t.get("pvm")}
+                                        for t in doc.get("tilanteet") or []]})
+    (tmp / "kohteet.json").write_text(json.dumps(summary, ensure_ascii=False))
+    shutil.copyfile(config.ROOT / "out" / "meta_export" / "kattavuus.json", tmp / "kattavuus.json")
+    shutil.rmtree(root, ignore_errors=True)
+    tmp.rename(root)
+    log.info("verkkosivun aineisto %s: %d hälytystä, %d kohdetta", root, len(docs), len(summary))

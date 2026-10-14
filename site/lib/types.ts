@@ -1,0 +1,140 @@
+// Hakkuuvahdin vientiaineisto (src/hakkuuvahti/export.py: _sivu). Kentät suomeksi kuten Python-puolella.
+
+import type { ThumbData } from "./geo";
+
+export type Geometry =
+  | { type: "Polygon"; coordinates: number[][][] }
+  | { type: "MultiPolygon"; coordinates: number[][][][] }
+  | { type: string; coordinates: unknown };
+
+export interface Hanke {
+  nimi?: string;
+  kunta?: string;
+  vaihe_teksti?: string;
+  rekisteri_url?: string;
+}
+
+export interface Todiste {
+  kuvaus?: string;
+  lahde?: string;
+  tunniste?: string;
+}
+
+export interface Alert {
+  id: string;
+  alue: string;
+  taso: number;
+  tyyppi: string;
+  otsikko: string;
+  kuvaus: string;
+  jatkotoimi: string;
+  tapahtuma_pvm: string;
+  pinta_ala_ha?: number | null;
+  pinta_alan_lahde?: string;
+  pinta_ala_vali_ha?: [number | null, number | null] | null;
+  korotukset?: string[];
+  prioriteetti: string;
+  hanke?: Hanke[];
+  geometria?: Geometry;
+  todisteet?: Todiste[];
+  menetelma?: string;
+  tyokalu_nki_ensin?: string | null;
+  keskipiste_km?: [number, number];
+  viety?: string;
+}
+
+export interface TilanneLyhyt {
+  id: string;
+  otsikko: string;
+  pvm?: string;
+}
+
+export interface Tilanne extends TilanneLyhyt {
+  tyyppi: string;
+  kuvaus: string;
+  perusteet: string[];
+  vastaanottajat: string[];
+  halytykset?: string[];
+}
+
+export interface KohdeLyhyt {
+  alue: string;
+  nimi?: string;
+  kunta?: string;
+  vaihe?: string;
+  keskipiste_km?: [number, number];
+  laskettu?: string;
+  tilanteet: TilanneLyhyt[];
+}
+
+export interface AikajanaTapahtuma {
+  pvm: string;
+  tapahtuma: string;
+  taso: number;
+  tyyppi: string;
+  lahde: string;
+  otsikko: string;
+  prioriteetti: string;
+}
+
+export interface Sarja {
+  viikot: string[];
+  vyohyke: number[];
+  vyohyke_herkka: number[];
+  kontrolli_skaalattu: number[];
+  vyohyke_metsaa_ha?: number;
+  kontrollimetsaa_ha?: number;
+}
+
+export interface Kuva {
+  tiedosto: string;
+  kuvaus: string;
+}
+
+export interface Keskeytys {
+  pvm: string;
+  maaraaika?: string | null;
+  viranomainen: string;
+  laji: string;
+  kuvaus?: string;
+  lahde?: string;
+  tila: string;
+  laskettu?: string;
+  s2?: {
+    vertailukuva?: string | null;
+    kuvat?: { pvm: string; vyohyke_ha: number; kontrolli_ha: number; peitto: number; muutosta: boolean; luotettava: boolean }[];
+  };
+  s1?: {
+    ylilennot_jalkeen?: number;
+    vyohyke_ha?: number | null;
+    kontrolli_ha?: number | null;
+    viimeisin?: string;
+    muutosta?: boolean;
+    herkkyys?: { riittava: boolean; havaittu_osuus: number; kontrolli_osuus: number; jakso: [string, string]; raivattu_ha: number } | null;
+  };
+}
+
+export interface Kohde extends Omit<KohdeLyhyt, "tilanteet"> {
+  rekisteri_url?: string;
+  rooli?: string;
+  keskipiste?: [number, number];
+  vyohyke?: Geometry;
+  vyohyke_ha?: number;
+  ensimmainen_muutos?: string | null;
+  aikajana?: AikajanaTapahtuma[];
+  sarja?: Sarja;
+  tilanteet?: Tilanne[];
+  keskeytykset?: Keskeytys[];
+  kuvat?: Record<string, Kuva>;
+  viety?: string;
+}
+
+export interface Kattavuus {
+  alueita: number;
+  analysoitu: { alue: string; nimi: string; laskettu?: string }[];
+  odottaa: { alue: string; nimi: string }[];
+  viety?: string;
+}
+
+/** Selaimelle lähtevä hälytys: geometrian tilalla valmiiksi laskettu pienoiskuva. */
+export type CardAlert = Omit<Alert, "geometria"> & { thumb: ThumbData | null };
