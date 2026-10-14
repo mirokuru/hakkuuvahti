@@ -34,6 +34,10 @@ def main(argv: list[str] | None = None) -> int:
     c.add_argument("--no-s1", action="store_true", help="vain S2 (esim. kun S1-haku on kesken)")
     up = sub.add_parser("update", help="koko ketju: ref -> fetch -> change -> alerts")
     up.add_argument("areas", nargs="+")
+    pv = sub.add_parser("paivitys", help="viikkoajo: uusimmat kuukaudet kaikille haetuille alueille + export")
+    pv.add_argument("areas", nargs="*", help="oletus: kaikki alueet, joiden ensihaku on valmis")
+    pv.add_argument("--no-fetch", action="store_true", help="vain analyysi välimuistin datalla")
+    pv.add_argument("--list", action="store_true", help="näytä alueet, älä aja")
     al = sub.add_parser("alerts", help="hälytystasot 1 (paperisignaali) ja 4 (YVA-kynnys)")
     al.add_argument("area")
     al.add_argument("--asof", help="takautuvasti: mitä olisi tiedetty tänä päivänä (ei tallenna tilaa)")
@@ -115,6 +119,14 @@ def main(argv: list[str] | None = None) -> int:
             change.run(a)
             alerts.run(a)
         return 0
+    if args.cmd == "paivitys":
+        from . import paivitys
+
+        if args.list:
+            print("\n".join(args.areas or paivitys.areas()))
+            return 0
+        s = paivitys.run(args.areas or None, fetch=not args.no_fetch)
+        return 1 if s["epaonnistuneet"] else 0
     if args.cmd == "alerts":
         from . import alerts
 
