@@ -1,4 +1,4 @@
-import { AlertList } from "@/components/AlertList";
+import { Etusivu } from "@/components/Etusivu";
 import { Guide } from "@/components/Guide";
 import { getAlerts, getKattavuus, getKohteet } from "@/lib/data";
 import { fmtD, toCard } from "@/lib/fmt";
@@ -9,7 +9,7 @@ export default async function Home() {
   const latest = alerts.map((a) => a.viety).filter(Boolean).sort().pop();
   return (
     <div className="wrap">
-      <header className="top">
+      <header className="top lz-top">
         <div>
           <div className="eyebrow">Hakkuuvahti · datakeskushankkeet<a className="pilot" href="#tietoa">Kokeiluversio</a></div>
           <h1>Hakkuuvahdin hälytykset</h1>
@@ -17,7 +17,7 @@ export default async function Home() {
         </div>
         <div className="updated">{latest ? `Päivitetty ${fmtD(latest)}` : ""}</div>
       </header>
-      <AlertList alerts={alerts.map(toCard)} kohteet={kohteet} kattavuus={kattavuus} tilat={tilat} />
+      <Etusivu alerts={alerts.map(toCard)} kohteet={kohteet} kattavuus={kattavuus} tilat={tilat} />
       <Guide />
     </div>
   );

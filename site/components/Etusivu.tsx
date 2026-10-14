@@ -1,12 +1,12 @@
 "use client";
-// Käyttöliittymäluonnos (14.10.2026): tiivis lista hälytyksittäin tai kohteittain, suodattimet ylhäällä,
-// puhelimella suodatinpaneeli ja kartta painikkeen takana. Ks. app/luonnos/.
+// Etusivu (14.10.2026): tiivis lista kohteittain (oletus) tai hälytyksittäin, suodattimet listan yläpuolella,
+// puhelimella suodatinpaneeli.
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { alertAnchor, areaText, fmtD, fmtHa, hanke, isHigh, karttapaikka, sitePath, sortAlerts, TAG } from "@/lib/fmt";
 import { STATES, stateLabel, type Tilat } from "@/lib/tilat-yhteiset";
 import type { CardAlert, Kattavuus, KohdeLyhyt } from "@/lib/types";
-import { areasOf, Coverage, FinlandMap } from "./AlertList";
+import { areasOf, Coverage, FinlandMap } from "./Kartta";
 import { Palaute } from "./Palaute";
 import { StatusBox } from "./StatusBox";
 import { Thumb } from "./Thumb";
@@ -40,12 +40,13 @@ function splitText(s: string): [string, string] {
 }
 const shortTitle = (a: CardAlert) => a.otsikko.replace(/\s*\([^()]*\)\s*$/, "");
 
-export function Luonnos({ mode, alerts, kohteet, kattavuus, tilat }: {
-  mode: Mode; alerts: CardAlert[]; kohteet: KohdeLyhyt[]; kattavuus: Kattavuus | null; tilat: Tilat;
+export function Etusivu({ alerts, kohteet, kattavuus, tilat }: {
+  alerts: CardAlert[]; kohteet: KohdeLyhyt[]; kattavuus: Kattavuus | null; tilat: Tilat;
 }) {
+  const [mode, setMode] = useState<Mode>("kohteet");
   const [f, setF] = useState<F>(ALL);
   const [panel, setPanel] = useState(false);
-  const [map, setMap] = useState(false);
+  const [map, setMap] = useState(true);
   const latest = useMemo(() => Math.max(0, ...alerts.map((a) => Date.parse(a.viety || "") || 0)), [alerts]);
   const byKohde = useMemo(() => new Map(kohteet.map((k) => [k.alue, k])), [kohteet]);
   const areas = useMemo(() => areasOf(alerts, byKohde), [alerts, byKohde]);
@@ -96,7 +97,10 @@ export function Luonnos({ mode, alerts, kohteet, kattavuus, tilat }: {
           </div>
 
           <div className="lz-head">
-            <h2>{mode === "kohteet" ? "Alueet" : "Hälytykset"}</h2>
+            <div className="lz-chips lz-mode" role="group" aria-label="Näkymä">
+              <button type="button" aria-pressed={mode === "kohteet"} onClick={() => setMode("kohteet")}>Kohteittain</button>
+              <button type="button" aria-pressed={mode === "halytykset"} onClick={() => setMode("halytykset")}>Hälytyksittäin</button>
+            </div>
             <span className="eyebrow">{visible.length} / {alerts.length} hälytystä</span>
           </div>
           {!visible.length && <div className="empty">Mikään hälytys ei vastaa valintoja. <button type="button" className="chip" onClick={() => setF(ALL)}>Näytä kaikki</button></div>}
