@@ -59,6 +59,8 @@ analyysin ajastetusti.
 3. **Palvelin**: asennus (uv, GDAL-riippuvuudet), välimuistin siirto tai uudelleenhaku, systemd-ajastin, lokit.
    Hankelistan ensihaku voidaan siirtää palvelimelle, jos se on vielä kesken.
 4. **Sivu**: Next.js-pohja, datan luku Blobista, nykyisen sivun näkymät, staattinen generointi, tumma tila, mobiili.
+   **Tehty 14.10.** (`site/`): näkymät siirretty, data `out/sivu/` (export), paikallinen ajo toimii. Puuttuu: Vercel-projekti,
+   Blob-tallennus ja julkaisu viikkoajosta (`DATA_URL`, `REVALIDATE_SECRET`).
 5. **Kirjautuminen ja tilat**: Auth.js + Google, roolit, tilojen siirto artifactin `tilat`-kokoelmasta.
 6. **Ilmoitukset** sähköpostilla.
 7. **Julkaisu**: domain, tietosuojaseloste (Google-kirjautuminen, sähköpostit), käyttöehdot ja vastuuvapaus
