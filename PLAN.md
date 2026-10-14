@@ -604,6 +604,8 @@ signaali yhdistetään muuhun tietoon (yhtiön toimiala, kunnan kaavoitusaloite)
   - Ei tarvita tunnistukseen: oma S2 L2A -ketju pilvimaskeineen on tarkempi ja automatisoitavissa.
 
 ### Seuraavaksi
+1. **Siirtymä omaan palveluun** (julkinen sivu, viikoittainen automaattinen ajo, valinnainen Google-kirjautuminen):
+   suunnitelma ja avoimet päätökset tiedostossa `docs/migraatio.md` (14.10.2026).
 2. **Taso B:n positiivinen validointi** rakenteilla olevilla hankkeilla, kun niiden data valmistuu.
 3. **Hälytyslista käyttäjille:** sivu, jossa ovat kaikkien alueiden hälytykset prioriteetin mukaan, kartat ja ohje
    "miten luet hälytyksen" (yhtenäisyys, pysyvyys, vaihteluväli, puuttuvat luvat).
