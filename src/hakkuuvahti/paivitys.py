@@ -1,8 +1,8 @@
 """Viikoittainen päivitys (docs/migraatio.md, vaihe 2): kaikille haetuille alueille uusimmat kuukaudet
 (viranomaisaineistot, S2, S1), sitten change -> alerts -> kohde, lopuksi export.
 
-Kuukausivälimuisti hakee uudelleen vain viimeiset kuukaudet (stacio.cached_monthly), joten ajo on
-inkrementaalinen. Analyysi ajetaan samassa lukossa kuin hankelistan ensihaku (out/watchlist/analysis.lock),
+Haku on inkrementaalinen (stacio.cached_monthly: vain uudet STAC-kohteet), samoin muutosanalyysi
+(change.run: tallennettu pohjataso ja vahvistuksen tila, data/tila/). Analyysi ajetaan samassa lukossa kuin hankelistan ensihaku (out/watchlist/analysis.lock),
 ettei muisti lopu. Yhteenveto (uudet hälytykset, virheet) -> out/paivitys/<aikaleima>.json."""
 from __future__ import annotations
 

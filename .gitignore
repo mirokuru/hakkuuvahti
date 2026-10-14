@@ -7,3 +7,4 @@ out/
 *.Zone.Identifier
 data/hankkeet/
 data/state.sqlite
+data/tila/

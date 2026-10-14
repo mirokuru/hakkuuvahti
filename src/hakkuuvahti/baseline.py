@@ -49,3 +49,28 @@ def zscores(values: np.ndarray, times: pd.DatetimeIndex, group: np.ndarray, min_
             zz[:, n < min_obs] = np.nan
             z[target] = zz
     return z
+
+
+def year_stats(values: np.ndarray, times: pd.DatetimeIndex, group: np.ndarray, min_std: float,
+               min_obs: int, baseline_years: int, year: int, min_years: int = 1) -> dict:
+    """Vuoden `year` pohjataso ryhmittäin, myös ryhmille, joilla ei vielä ole havaintoja sinä vuonna.
+    {ryhmä: (mediaani, hajonta)}; mediaani on NaN, jos havaintoja on alle min_obs (kuten zscores)."""
+    out = {}
+    years = times.year.values
+    for g in np.unique(group):
+        base = (group == g) & (years < year) & (years >= year - baseline_years)
+        if base.sum() < min_obs or len(np.unique(years[base])) < min_years:
+            continue
+        med, std, n = robust_stats(values[base], min_std)
+        out[g] = (np.where(n < min_obs, np.nan, med).astype(np.float32), std.astype(np.float32))
+    return out
+
+
+def apply_stats(values: np.ndarray, group: np.ndarray, stats: dict) -> np.ndarray:
+    """z-pistemäärät tallennetusta pohjatasosta (year_stats). Sama tulos kuin zscores saman vuoden havainnoille."""
+    z = np.full(values.shape, np.nan, dtype=np.float32)
+    for g in np.unique(group):
+        if g in stats:
+            med, std = stats[g]
+            z[group == g] = (values[group == g] - med) / std
+    return z

@@ -1,6 +1,7 @@
 """Yhteiset apurit STAC-hakuun ja kuukausittaiseen välimuistiin."""
 from __future__ import annotations
 
+import json
 import logging
 import os
 import shutil
@@ -8,10 +9,12 @@ import time
 from collections.abc import Callable, Iterator
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import xarray as xr
 
 log = logging.getLogger(__name__)
+REFRESH_LAST = 2  # näin monta viimeisintä kuukautta haetaan uudelleen (change.py:n tarkistuspiste nojaa tähän)
 
 # Ilman aikakatkaisua yksittäinen jumittunut HTTP-luku pysäyttää koko haun.
 GDAL_NET = {"GDAL_HTTP_TIMEOUT": "60", "GDAL_HTTP_CONNECTTIMEOUT": "20", "GDAL_HTTP_MAX_RETRY": "5",
@@ -72,16 +75,52 @@ def _retry(fn, label: str, attempts: int = 4, wait_s: float = 30):
             time.sleep(wait_s * 2**i)
 
 
+def _seen_path(nc: Path) -> Path:
+    return nc.with_suffix(".seen.json")
+
+
+def _write_nc(ds: xr.Dataset, nc: Path) -> None:
+    tmp = nc.with_suffix(".tmp")
+    enc = {v: {**ds[v].encoding, "zlib": True, "complevel": 4} for v in ds.data_vars}
+    enc["time"] = {"units": "seconds since 1970-01-01", "dtype": "int64"}
+    ds.to_netcdf(tmp, encoding=enc, engine="netcdf4")
+    tmp.replace(nc)
+
+
+def _merge(nc: Path, new: xr.Dataset | None, days: set) -> xr.Dataset | None:
+    """Vanhan kuukausitiedoston päivät, joille tuli uusia STAC-kohteita, korvataan uudella haulla."""
+    if not nc.exists():
+        return new
+    with xr.open_dataset(nc) as f:
+        old = f.load()
+    keep = ~np.isin(pd.DatetimeIndex(old.time.values).date, list(days))
+    old = old.isel(time=keep)
+    for v in old.data_vars:  # tiedoston lukuun liittyvät koodausavaimet eivät kelpaa kirjoitukseen
+        old[v].encoding = {k: old[v].encoding[k] for k in ("dtype", "scale_factor", "_FillValue")
+                           if k in old[v].encoding}
+    if new is None or new.sizes.get("time", 0) == 0:
+        return old if old.sizes["time"] else None
+    out = xr.concat([old, new], dim="time", data_vars="minimal", coords="minimal", compat="override").sortby("time")
+    for v in new.data_vars:
+        out[v].encoding = new[v].encoding
+    return out
+
+
 def cached_monthly(
     cache_dir: Path,
     start: str,
     end: str,
-    fetch_month: Callable[[pd.Period], xr.Dataset | None],
+    search: Callable[[pd.Period], list],
+    load: Callable[[pd.Period, list], xr.Dataset | None],
     skip_months: set[int] = frozenset(),
-    refresh_last: int = 2,
+    refresh_last: int = REFRESH_LAST,
 ) -> list[Path]:
     """Hakee kuukausi kerrallaan ja tallentaa NetCDF:ksi. Valmiit kuukaudet ohitetaan, paitsi
     viimeiset `refresh_last` kuukautta, koska niihin tulee vielä uusia kuvia.
+
+    Inkrementaalisuus: haetut STAC-kohteet kirjataan tiedostoon <kk>.seen.json. Tuoreen kuukauden
+    uudelleenhaussa ladataan vain päivät, joilla on uusia kohteita (esim. myöhemmin julkaistu
+    toinen tiili samalta päivältä korvaa päivän kokonaan). Ilman seen-tiedostoa kuukausi haetaan kokonaan.
     Tyhjästä kuukaudesta jätetään .empty-merkki, ettei sitä haeta turhaan uudelleen."""
     cache_dir.mkdir(parents=True, exist_ok=True)
     all_months = list(months(start, end))
@@ -90,33 +129,53 @@ def cached_monthly(
     for m in all_months:
         if m.month in skip_months:
             continue
-        nc, empty = cache_dir / f"{m}.nc", cache_dir / f"{m}.empty"
+        nc, empty, seen_f = cache_dir / f"{m}.nc", cache_dir / f"{m}.empty", _seen_path(cache_dir / f"{m}.nc")
         if m not in fresh and (nc.exists() or empty.exists()):
             if nc.exists():
                 paths.append(nc)
             continue
+        seen = set(json.loads(seen_f.read_text())) if seen_f.exists() and (nc.exists() or empty.exists()) else None
         check_storage(cache_dir.parents[1])
-        log.info("haetaan %s %s", cache_dir.name, m)
+
+        def go(m=m, seen=seen):
+            # Haku ja lataus samassa yrityksessä: uudelleenyritys hakee tuoreet allekirjoitukset
+            items = search(m)
+            ids = {i.id for i in items}
+            if seen is None:
+                return ids, None, load(m, items) if items else None
+            days = {i.datetime.date() for i in items if i.id not in seen}
+            if not days:
+                return ids, set(), None
+            log.info("haetaan %s %s: %d uutta päivää", cache_dir.name, m, len(days))
+            return ids, days, load(m, [i for i in items if i.datetime.date() in days])
+
+        if seen is None:
+            log.info("haetaan %s %s", cache_dir.name, m)
         try:
-            ds = _retry(lambda: fetch_month(m), f"{cache_dir.name} {m}")
+            ids, days, ds = _retry(go, f"{cache_dir.name} {m}")
         except StorageFull:
             raise
         except Exception as e:  # noqa: BLE001
             # Ei .empty-merkkiä: kuukausi haetaan uudelleen seuraavalla ajolla
             log.error("%s %s ohitettiin: %s: %s", cache_dir.name, m, type(e).__name__, str(e)[:200])
             failed.append(str(m))
+            if nc.exists():
+                paths.append(nc)
             continue
+        if days == set():  # ei uusia kohteita
+            if nc.exists():
+                paths.append(nc)
+            continue
+        if days is not None:
+            ds = _merge(nc, ds, days)
         if ds is None or ds.sizes.get("time", 0) == 0:
             empty.touch()
             nc.unlink(missing_ok=True)
-            continue
-        empty.unlink(missing_ok=True)
-        tmp = nc.with_suffix(".tmp")
-        enc = {v: {**ds[v].encoding, "zlib": True, "complevel": 4} for v in ds.data_vars}
-        enc["time"] = {"units": "seconds since 1970-01-01", "dtype": "int64"}
-        ds.to_netcdf(tmp, encoding=enc, engine="netcdf4")
-        tmp.replace(nc)
-        paths.append(nc)
+        else:
+            empty.unlink(missing_ok=True)
+            _write_nc(ds, nc)
+            paths.append(nc)
+        seen_f.write_text(json.dumps(sorted(ids)))
     if failed:
         log.error("%s: %d kuukautta epäonnistui (%s), aja haku uudelleen", cache_dir.name, len(failed), ", ".join(failed))
     return paths

@@ -22,18 +22,23 @@ from .stacio import cached_monthly, configure_rio
 log = logging.getLogger(__name__)
 
 
-def fetch_month(area: config.Area, month: pd.Period) -> xr.Dataset | None:
+def search(area: config.Area, month: pd.Period) -> list:
     src = config.sources()["observation"]["sentinel1"]
-    prm = config.params()
     client = Client.open(src["stac"], modifier=planetary_computer.sign_inplace)
     items = list(client.search(
         collections=[src["collection"]],
         bbox=area.bbox_wgs84(),
         datetime=f"{month.start_time:%Y-%m-%d}/{month.end_time:%Y-%m-%d}",
     ).items())
-    orbit = prm["s1"]["orbit"]
+    orbit = config.params()["s1"]["orbit"]
     if orbit is not None:
         items = [i for i in items if i.properties.get("sat:relative_orbit") == orbit]
+    return items
+
+
+def load(area: config.Area, month: pd.Period, items: list) -> xr.Dataset | None:
+    src = config.sources()["observation"]["sentinel1"]
+    prm = config.params()
     if not items:
         return None
 
@@ -77,5 +82,6 @@ def run(area_name: str) -> None:
     configure_rio()
     area = config.area(area_name)
     start, end = config.time_range()
-    paths = cached_monthly(area.cache_dir / "s1", start, end, lambda m: fetch_month(area, m))
+    paths = cached_monthly(area.cache_dir / "s1", start, end, lambda m: search(area, m),
+                          lambda m, items: load(area, m, items))
     log.info("S1 valmis: %d kuukautta", len(paths))

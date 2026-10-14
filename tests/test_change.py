@@ -1,7 +1,7 @@
 import numpy as np
 import pandas as pd
 
-from hakkuuvahti.baseline import robust_stats, zscores
+from hakkuuvahti.baseline import apply_stats, robust_stats, year_stats, zscores
 from hakkuuvahti.change import EPOCH, confirm
 
 
@@ -103,3 +103,36 @@ def test_speckle_filter_ignores_nan():
     a[0, 2, 2] = np.nan
     out = speckle_filter(a, 3)
     assert np.isnan(out[0, 2, 2]) and np.allclose(out[0, 0, 0], -15.0, atol=1e-4)
+
+
+def test_confirm_resumes_from_checkpoint():
+    """Inkrementaalinen ajo: tarkistuspisteestä jatkettu vahvistus = yhdellä kertaa laskettu."""
+    rng = np.random.default_rng(1)
+    shape = (20, 20)
+    days = pd.date_range("2026-03-01", "2026-10-10", freq="3D")
+    ev = [(np.datetime64(d), rng.random(shape) < 0.35, rng.random(shape) < 0.9, bool(rng.random() < 0.8),
+           int(rng.random() < 0.6)) for d in days]
+    cp = _day("2026-09-01")
+    whole = confirm(ev, 60, shape, n_min=3, checkpoint=cp)
+    first = confirm([e for e in ev if e[0] < np.datetime64("2026-09-01")], 60, shape, n_min=3, checkpoint=cp)
+    rest = confirm([e for e in ev if e[0] >= np.datetime64("2026-09-01")], 60, shape, n_min=3,
+                   state=first["checkpoint"])
+    assert (whole["confirm"] >= 0).sum() > 10
+    for k in ("first", "confirm", "nflag"):
+        assert np.array_equal(whole[k], rest[k])
+
+
+def test_saved_baseline_gives_same_scores():
+    rng = np.random.default_rng(2)
+    times = pd.DatetimeIndex(pd.date_range("2023-04-01", "2026-10-01", freq="9D"))
+    times = times[~times.month.isin([11, 12, 1])]
+    vals = rng.normal(0.8, 0.05, (len(times), 6, 6)).astype(np.float32)
+    vals[rng.random(vals.shape) < 0.2] = np.nan
+    group = np.where(times.month.isin([6, 7, 8]), "summer", "other")
+    kw = dict(min_obs=5, baseline_years=3, min_years=2)
+    z = zscores(vals, times, group, 0.03, **kw)
+    stats = year_stats(vals, times, group, 0.03, kw["min_obs"], kw["baseline_years"], 2026, kw["min_years"])
+    now = times.year == 2026
+    z_inc = apply_stats(vals[now], group[now], stats)
+    assert np.isfinite(z_inc).any()
+    assert np.array_equal(z[now], z_inc, equal_nan=True)

@@ -33,17 +33,21 @@ def _mask(scl: np.ndarray, cloud: np.ndarray, p: dict) -> np.ndarray:
     return ~bad
 
 
-def fetch_month(area: config.Area, month: pd.Period) -> xr.Dataset | None:
+def search(area: config.Area, month: pd.Period) -> list:
     src = config.sources()["observation"]["sentinel2"]
-    prm = config.params()
-    p = prm["s2"]
     client = Client.open(src["stac"])
-    items = list(client.search(
+    return list(client.search(
         collections=[src["collection"]],
         bbox=area.bbox_wgs84(),
         datetime=f"{month.start_time:%Y-%m-%d}/{month.end_time:%Y-%m-%d}",
-        query={"eo:cloud_cover": {"lt": p["max_cloud_cover"]}},
+        query={"eo:cloud_cover": {"lt": config.params()["s2"]["max_cloud_cover"]}},
     ).items())
+
+
+def load(area: config.Area, month: pd.Period, items: list) -> xr.Dataset | None:
+    src = config.sources()["observation"]["sentinel2"]
+    prm = config.params()
+    p = prm["s2"]
     if not items:
         return None
 
@@ -87,5 +91,6 @@ def run(area_name: str) -> None:
     area = config.area(area_name)
     start, end = config.time_range()
     skip = set(config.params()["seasons"]["dark"])
-    paths = cached_monthly(area.cache_dir / "s2", start, end, lambda m: fetch_month(area, m), skip_months=skip)
+    paths = cached_monthly(area.cache_dir / "s2", start, end, lambda m: search(area, m),
+                          lambda m, items: load(area, m, items), skip_months=skip)
     log.info("S2 valmis: %d kuukautta", len(paths))

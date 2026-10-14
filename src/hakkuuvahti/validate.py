@@ -66,12 +66,14 @@ def timeseries(area: config.Area, grid, forest, t2, sc2, t1, sc1, res, s2_thr, s
             med = np.where(valid > 0.3 * mask.sum(), np.nanmedian(s, axis=1), np.nan)
         return f, med
 
-    f2s, m2s = frac(sc2, site, s2_thr)
-    f2c, m2c = frac(sc2, control, s2_thr)
-    has_s1 = sc1 is not None and len(t1)
-    if has_s1:
-        f1s, m1s = frac(sc1, site, s1_thr)
-        f1c, m1c = frac(sc1, control, s1_thr)
+    plot_series = sc2 is not None  # inkrementaalisessa ajossa koko sarjan pistemääriä ei ole muistissa
+    if plot_series:
+        f2s, m2s = frac(sc2, site, s2_thr)
+        f2c, m2c = frac(sc2, control, s2_thr)
+        has_s1 = sc1 is not None and len(t1)
+        if has_s1:
+            f1s, m1s = frac(sc1, site, s1_thr)
+            f1c, m1c = frac(sc1, control, s1_thr)
 
     # Kumulatiivinen vahvistettu pinta-ala päivittäin
     conf = res["confirm"]
@@ -104,38 +106,39 @@ def timeseries(area: config.Area, grid, forest, t2, sc2, t1, sc1, res, s2_thr, s
         summary["viive_A_paivaa"] = int((np.datetime64(summary["ensimmainen_50ha (A-taso)"]) - np.datetime64(start)).astype(int))
 
     # --- kuva
-    fig, ax = plt.subplots(4, 1, figsize=(13, 14), sharex=True)
-    ax[0].plot(t2, m2s, ".-", c="tab:red", label="S2, vertailualue (mediaani)")
-    ax[0].plot(t2, m2c, ".-", c="0.6", label="S2, kontrollimetsä")
-    ax[0].axhline(s2_thr, ls=":", c="k")
-    ax[0].set_ylabel("S2 muutospistemäärä (z)")
-    if has_s1:
-        ax[1].plot(t1, m1s, ".-", c="tab:blue", label="S1 VH, vertailualue")
-        ax[1].plot(t1, m1c, ".-", c="0.6", label="S1 VH, kontrollimetsä")
-        ax[1].axhline(s1_thr, ls=":", c="k")
-    ax[1].set_ylabel("S1 muutospistemäärä (−z VH)")
-    ax[2].plot(t2, 100 * f2s, ".", c="tab:red", label="S2 vertailualue")
-    ax[2].plot(t2, 100 * f2c, ".", c="0.6", label="S2 kontrolli")
-    if has_s1:
-        ax[2].plot(t1, 100 * f1s, "x", c="tab:blue", label="S1 vertailualue")
-        ax[2].plot(t1, 100 * f1c, "x", c="0.4", label="S1 kontrolli")
-    ax[2].set_ylabel("liputettu %")
-    ax[3].plot(dates, cum_site, c="tab:red", label="vertailualue")
-    ax[3].plot(dates, cum_ctrl, c="0.4", label="kontrollimetsä (ilman ilmoitusta)")
-    ax[3].axhline(50, ls=":", c="k")
-    ax[3].set_ylabel("vahvistettu muutos, ha (kumul.)")
-    for a in ax:
-        a.legend(loc="upper left", fontsize=8)
-        a.grid(alpha=0.3)
-        if start:
-            a.axvline(np.datetime64(start), c="tab:green", ls="--")
-        for i, r in per.iterrows():
-            a.axvline(r.DECLARATIONARRIVALDATE.tz_localize(None), c="tab:orange", alpha=0.4, lw=0.8)
-    ax[0].set_title(f"{area.name}: muutostunnistus. Vihreä = tunnettu alku, oranssi = ilmoitusten saapumispäivät")
-    fig.tight_layout()
-    png = area.out_dir / "aikasarja.png"
-    fig.savefig(png, dpi=110)
-    plt.close(fig)
+    if plot_series:
+        fig, ax = plt.subplots(4, 1, figsize=(13, 14), sharex=True)
+        ax[0].plot(t2, m2s, ".-", c="tab:red", label="S2, vertailualue (mediaani)")
+        ax[0].plot(t2, m2c, ".-", c="0.6", label="S2, kontrollimetsä")
+        ax[0].axhline(s2_thr, ls=":", c="k")
+        ax[0].set_ylabel("S2 muutospistemäärä (z)")
+        if has_s1:
+            ax[1].plot(t1, m1s, ".-", c="tab:blue", label="S1 VH, vertailualue")
+            ax[1].plot(t1, m1c, ".-", c="0.6", label="S1 VH, kontrollimetsä")
+            ax[1].axhline(s1_thr, ls=":", c="k")
+        ax[1].set_ylabel("S1 muutospistemäärä (−z VH)")
+        ax[2].plot(t2, 100 * f2s, ".", c="tab:red", label="S2 vertailualue")
+        ax[2].plot(t2, 100 * f2c, ".", c="0.6", label="S2 kontrolli")
+        if has_s1:
+            ax[2].plot(t1, 100 * f1s, "x", c="tab:blue", label="S1 vertailualue")
+            ax[2].plot(t1, 100 * f1c, "x", c="0.4", label="S1 kontrolli")
+        ax[2].set_ylabel("liputettu %")
+        ax[3].plot(dates, cum_site, c="tab:red", label="vertailualue")
+        ax[3].plot(dates, cum_ctrl, c="0.4", label="kontrollimetsä (ilman ilmoitusta)")
+        ax[3].axhline(50, ls=":", c="k")
+        ax[3].set_ylabel("vahvistettu muutos, ha (kumul.)")
+        for a in ax:
+            a.legend(loc="upper left", fontsize=8)
+            a.grid(alpha=0.3)
+            if start:
+                a.axvline(np.datetime64(start), c="tab:green", ls="--")
+            for i, r in per.iterrows():
+                a.axvline(r.DECLARATIONARRIVALDATE.tz_localize(None), c="tab:orange", alpha=0.4, lw=0.8)
+        ax[0].set_title(f"{area.name}: muutostunnistus. Vihreä = tunnettu alku, oranssi = ilmoitusten saapumispäivät")
+        fig.tight_layout()
+        png = area.out_dir / "aikasarja.png"
+        fig.savefig(png, dpi=110)
+        plt.close(fig)
 
     # Kartta: vahvistuspäivä
     fig, a = plt.subplots(figsize=(10, 10))
