@@ -64,6 +64,12 @@ analyysin ajastetusti.
    tai `node site/scripts/julkaise.mjs`. Avaimet: `site/.env.local` (`vercel env pull`), `~/.config/hakkuuvahti/secrets.env`
    (`REVALIDATE_SECRET`, `SITE_URL`).
 5. **Kirjautuminen ja tilat**: Auth.js + Google, roolit, tilojen siirto artifactin `tilat`-kokoelmasta.
+   **Tehty 14.10.**: Better Auth (Auth.js:n jatkaja) + Google, Neon Postgres (`hakkuuvahti-db`, fra1, Vercel Marketplace).
+   Taulut `site/scripts/kanta.mjs` (Better Auth + `tila`, `tila_historia`, `palaute`). Roolit `kayttaja` (palaute),
+   `muokkaaja` (käsittelytilat), `yllapitaja` (lisäksi `/yllapito`: palaute ja roolit); rooli komentoriviltä
+   `node site/scripts/rooli.mjs <email> <rooli>`. Tilat näkyvät kaikille ilman muokkaajan nimeä, palaute vain ylläpitäjille.
+   Artifactin ainoa tila (Petäjävesi) siirretty. Google OAuth -asiakas käyttäjän Google Cloud -projektissa;
+   avaimet `~/.config/hakkuuvahti/secrets.env` ja Vercelin ympäristömuuttujat. Funktiot fra1:ssä (`site/vercel.json`).
 6. **Ilmoitukset** sähköpostilla.
 7. **Julkaisu**: domain, tietosuojaseloste (Google-kirjautuminen, sähköpostit), käyttöehdot ja vastuuvapaus
    ("vihjeitä, ei todisteita"), aineistojen lisenssimaininnat (CC BY 4.0, Copernicus). Artifact-sivulle linkki uuteen osoitteeseen.
