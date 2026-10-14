@@ -90,7 +90,18 @@ def _one(name: str, fetch: bool) -> dict:
     return res
 
 
-def run(names: list[str] | None = None, fetch: bool = True) -> dict:
+def publish() -> bool:
+    """out/sivu -> Vercel Blob ja sivun päivitys (site/scripts/julkaise.mjs)."""
+    import subprocess
+
+    script = config.ROOT / "site" / "scripts" / "julkaise.mjs"
+    r = subprocess.run(["node", str(script)], capture_output=True, text=True)
+    for line in (r.stdout + r.stderr).strip().splitlines()[-6:]:
+        log.info("julkaisu: %s", line)
+    return r.returncode == 0
+
+
+def run(names: list[str] | None = None, fetch: bool = True, julkaise: bool = False) -> dict:
     from . import export
 
     names = names or areas()
@@ -108,6 +119,8 @@ def run(names: list[str] | None = None, fetch: bool = True) -> dict:
         "epaonnistuneet": [r["alue"] for r in results if "virhe" in r],
         "lokivirheita": [r["alue"] for r in results if r["lokivirheet"]],
     }
+    if julkaise:
+        summary["julkaistu"] = publish()
     d = config.OUT_DIR / "paivitys"
     d.mkdir(exist_ok=True)
     (d / f"{started.replace(':', '')}.json").write_text(json.dumps(summary, ensure_ascii=False, indent=1))

@@ -59,8 +59,10 @@ analyysin ajastetusti.
 3. **Palvelin**: asennus (uv, GDAL-riippuvuudet), välimuistin siirto tai uudelleenhaku, systemd-ajastin, lokit.
    Hankelistan ensihaku voidaan siirtää palvelimelle, jos se on vielä kesken.
 4. **Sivu**: Next.js-pohja, datan luku Blobista, nykyisen sivun näkymät, staattinen generointi, tumma tila, mobiili.
-   **Tehty 14.10.** (`site/`): näkymät siirretty, data `out/sivu/` (export), paikallinen ajo toimii. Puuttuu: Vercel-projekti,
-   Blob-tallennus ja julkaisu viikkoajosta (`DATA_URL`, `REVALIDATE_SECRET`).
+   **Tehty 14.10.** (`site/`): https://hakkuuvahti.vercel.app (Vercel-projekti `hakkuuvahti`, root `site`, GitHubista).
+   Aineisto Vercel Blobissa (`hakkuuvahti-sivu`, arn1, polku `sivu/`), julkaisu `hakkuuvahti paivitys --julkaise`
+   tai `node site/scripts/julkaise.mjs`. Avaimet: `site/.env.local` (`vercel env pull`), `~/.config/hakkuuvahti/secrets.env`
+   (`REVALIDATE_SECRET`, `SITE_URL`).
 5. **Kirjautuminen ja tilat**: Auth.js + Google, roolit, tilojen siirto artifactin `tilat`-kokoelmasta.
 6. **Ilmoitukset** sähköpostilla.
 7. **Julkaisu**: domain, tietosuojaseloste (Google-kirjautuminen, sähköpostit), käyttöehdot ja vastuuvapaus
