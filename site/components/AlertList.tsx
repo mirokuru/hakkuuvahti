@@ -4,13 +4,14 @@ import { useRouter } from "next/navigation";
 import { useMemo, useState } from "react";
 import { fmtD, hanke, isHigh, LEVELS, sitePath, sortAlerts } from "@/lib/fmt";
 import suomi from "@/lib/suomi.json";
+import { STATES, type Tilat } from "@/lib/tilat-yhteiset";
 import type { CardAlert, Kattavuus, KohdeLyhyt } from "@/lib/types";
 import { AlertCard } from "./AlertCard";
 
-type Filters = { prio: string; level: string; q: string };
-const ALL: Filters = { prio: "all", level: "all", q: "" };
+type Filters = { prio: string; level: string; state: string; q: string };
+const ALL: Filters = { prio: "all", level: "all", state: "all", q: "" };
 
-export function AlertList({ alerts, kohteet, kattavuus }: { alerts: CardAlert[]; kohteet: KohdeLyhyt[]; kattavuus: Kattavuus | null }) {
+export function AlertList({ alerts, kohteet, kattavuus, tilat }: { alerts: CardAlert[]; kohteet: KohdeLyhyt[]; kattavuus: Kattavuus | null; tilat: Tilat }) {
   const [f, setF] = useState<Filters>(ALL);
   const byKohde = useMemo(() => new Map(kohteet.map((k) => [k.alue, k])), [kohteet]);
   const areas = useMemo(() => areasOf(alerts, byKohde), [alerts, byKohde]);
@@ -21,8 +22,9 @@ export function AlertList({ alerts, kohteet, kattavuus }: { alerts: CardAlert[];
     return sortAlerts(alerts.filter((a) =>
       (f.prio === "all" || (f.prio === "high") === isHigh(a)) &&
       (!lv || lv.test(a)) &&
+      (f.state === "all" || (tilat[a.id]?.tila || "uusi") === f.state) &&
       (!q || [a.alue, a.otsikko, hanke(a)?.nimi, hanke(a)?.kunta].filter(Boolean).join(" ").toLowerCase().includes(q))));
-  }, [alerts, f]);
+  }, [alerts, f, tilat]);
   const quiet = kohteet.filter((k) => !areas.has(k.alue)).sort((a, b) => (a.nimi || a.alue).localeCompare(b.nimi || b.alue, "fi"));
 
   return (
@@ -45,6 +47,7 @@ export function AlertList({ alerts, kohteet, kattavuus }: { alerts: CardAlert[];
             opts={[["all", "Kaikki"], ["high", "Korkea"], ["follow", "Seuranta"]]} />
           <Seg label="Hälytystaso" value={f.level} set={(level) => setF({ ...f, level })}
             opts={[["all", "Kaikki"], ...LEVELS.map((l) => [l.key, l.label] as [string, string])]} />
+          <Seg label="Käsittely" value={f.state} set={(state) => setF({ ...f, state })} opts={[["all", "Kaikki"], ...STATES]} />
         </div>
       </aside>
 
@@ -76,7 +79,7 @@ export function AlertList({ alerts, kohteet, kattavuus }: { alerts: CardAlert[];
         {alerts.length > 0 && !visible.length && (
           <div className="empty">Mikään hälytys ei vastaa valintoja. <button type="button" className="chip" onClick={() => setF(ALL)}>Näytä kaikki</button></div>
         )}
-        <div className="cards">{visible.map((a) => <AlertCard key={a.id} a={a} inSite={false} />)}</div>
+        <div className="cards">{visible.map((a) => <AlertCard key={a.id} a={a} inSite={false} tila={tilat[a.id]} />)}</div>
       </main>
     </div>
   );

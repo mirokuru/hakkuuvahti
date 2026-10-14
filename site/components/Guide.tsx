@@ -1,3 +1,5 @@
+import { Palaute } from "./Palaute";
+
 // Tietoa palvelusta ja lukuohje (siirretty hälytyslistasivulta)
 export function Guide() {
   return (
@@ -11,7 +13,8 @@ export function Guide() {
           <div><h3>Mikä tämä on</h3><p>Hakkuuvahti etsii avoimista aineistoista merkkejä metsän raivauksesta ja rakentamisaikeista datakeskushankkeiden alueilla. Se yhdistää Metsäkeskuksen metsänkäyttöilmoitukset, Ryhdin rakentamisluvat, datakeskusrekisterin hankkeet ja Sentinel-satelliittikuvat. Tarkoitus on auttaa järjestöjä, toimittajia ja aktiiveja löytämään tilanteita, joita kannattaa selvittää tarkemmin.</p></div>
           <div><h3>Mitä se ei ole</h3><p>Hälytys ei ole väite lainvastaisuudesta. Laillisuuden arvioi viranomainen. Satelliittitulkinnassa pikseli on 10 metriä, joten pinta-alat ovat arvioita. Koneita, maansiirtoja tai pieniä muutoksia ei näe. Avoin aineisto ei kerro, kuka metsänkäyttöilmoituksen on tehnyt. Palvelu ei hae eikä näytä kiinteistö- tai omistajatietoja.</p></div>
           <div><h3>Kattavuus ja päivitys</h3><p>Alueita analysoidaan vähitellen; vasemman reunan laskuri kertoo, montako hankealuetta on käyty läpi. Alue, jolla ei ole hälytyksiä, voi olla vielä analysoimatta. Päivityspäivä näkyy sivun yläkulmassa ja kunkin kohteen kohdalla. Datakeskusrekisterin hankkeista osalla ei ole sijaintia, eikä niitä ole mukana.</p></div>
-          <div><h3>Palaute ja korjaukset</h3><p>Palautetoiminto ja käsittelytilojen merkintä lisätään sivulle kirjautumisen yhteydessä. Kommentteihin ei kannata kirjoittaa henkilötietoja tai luottamuksellisia lähteitä.</p></div>
+          <div><h3>Palaute ja korjaukset</h3><p>Jos hälytys on väärä, siitä puuttuu jotain tai tiedät alueesta lisää, kerro siitä hälytyskortin <i>Anna palautetta</i> -painikkeella. Palaute vaatii kirjautumisen Google-tilillä, ja se näkyy vain palvelun ylläpitäjille. Älä kirjoita siihen muiden henkilötietoja tai luottamuksellisia lähteitä. Käsittelytilan merkitsevät ylläpitäjät ja kutsutut muokkaajat, ja se näkyy kaikille.</p>
+            <div><Palaute label="Anna palautetta palvelusta" /></div></div>
         </div>
       </section>
 

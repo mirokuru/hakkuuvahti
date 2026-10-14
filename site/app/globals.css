@@ -220,3 +220,19 @@ section.guide h2 { font-size: 26px; font-weight: 600; }
 .counts.four { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 a.dot-link { cursor: pointer; }
 .site-foot { margin-top: 40px; font-size: 13px; color: var(--muted); }
+
+/* Kirjautuminen, palaute ja ylläpito (vaihe 5) */
+.userbar { max-width: 1240px; margin: 0 auto; padding: 10px 20px 0; min-height: 31px; display: flex; justify-content: flex-end; flex-wrap: wrap; gap: 4px 16px; font-size: 14px; color: var(--muted); }
+.userbar + .wrap { padding-top: 8px; }
+.links .feedback { flex-basis: 100%; }
+.feedback { display: grid; gap: 8px; background: var(--paper); border-radius: 6px; padding: 10px; margin-top: 4px; }
+.feedback textarea { resize: vertical; }
+.feedback .row { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; }
+.feedback .small, .links .small { margin: 0; }
+.admin table { width: 100%; border-collapse: collapse; font-size: 14px; }
+.admin th, .admin td { text-align: left; vertical-align: top; padding: 8px 10px 8px 0; border-bottom: 1px solid var(--line); }
+.admin td.teksti { white-space: pre-wrap; max-width: 40rem; }
+.admin tr.done td { color: var(--muted); }
+.admin select { width: auto; }
+@media (max-width: 640px) { .admin table, .admin tbody, .admin tr, .admin td { display: block; } .admin thead { display: none; } .admin tr { border-bottom: 1px solid var(--line); padding: 8px 0; } .admin td { border: 0; padding: 2px 0; } }
+.admin h1 { margin: 12px 0 24px; }

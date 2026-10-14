@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Archivo_Narrow, IBM_Plex_Mono, Source_Sans_3 } from "next/font/google";
+import { Kirjautuminen } from "@/components/Kirjautuminen";
 import "./globals.css";
 
 const archivo = Archivo_Narrow({ subsets: ["latin"], weight: ["500", "600", "700"], variable: "--font-archivo" });
@@ -16,7 +17,7 @@ export const metadata: Metadata = {
 export default function RootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (
     <html lang="fi" className={`${archivo.variable} ${source.variable} ${plex.variable}`}>
-      <body>{children}</body>
+      <body><Kirjautuminen />{children}</body>
     </html>
   );
 }

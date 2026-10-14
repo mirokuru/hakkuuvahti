@@ -2,9 +2,10 @@ import { AlertList } from "@/components/AlertList";
 import { Guide } from "@/components/Guide";
 import { getAlerts, getKattavuus, getKohteet } from "@/lib/data";
 import { fmtD, toCard } from "@/lib/fmt";
+import { getTilat } from "@/lib/tilat";
 
 export default async function Home() {
-  const [alerts, kohteet, kattavuus] = await Promise.all([getAlerts(), getKohteet(), getKattavuus()]);
+  const [alerts, kohteet, kattavuus, tilat] = await Promise.all([getAlerts(), getKohteet(), getKattavuus(), getTilat()]);
   const latest = alerts.map((a) => a.viety).filter(Boolean).sort().pop();
   return (
     <div className="wrap">
@@ -16,7 +17,7 @@ export default async function Home() {
         </div>
         <div className="updated">{latest ? `Päivitetty ${fmtD(latest)}` : ""}</div>
       </header>
-      <AlertList alerts={alerts.map(toCard)} kohteet={kohteet} kattavuus={kattavuus} />
+      <AlertList alerts={alerts.map(toCard)} kohteet={kohteet} kattavuus={kattavuus} tilat={tilat} />
       <Guide />
     </div>
   );

@@ -2,12 +2,14 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertCard } from "@/components/AlertCard";
+import { Palaute } from "@/components/Palaute";
 import { Chart } from "@/components/Chart";
 import { Situation } from "@/components/Situation";
 import { type Img, KeyFigures, Outline, Picture, StopSection } from "@/components/SiteParts";
 import { Timeline } from "@/components/Timeline";
 import { getAlerts, getKohde, getKohteet, imageUrl } from "@/lib/data";
 import { fmtD, fmtHa, hanke, isHigh, karttapaikka, sortAlerts, toCard } from "@/lib/fmt";
+import { getTilat } from "@/lib/tilat";
 import type { Kohde } from "@/lib/types";
 
 export async function generateStaticParams() {
@@ -41,7 +43,7 @@ function tarkkaText(k: Kohde): string | null {
 
 export default async function SitePage({ params }: PageProps<"/kohde/[alue]">) {
   const { alue } = await params;
-  const { k: kohde, alerts } = await load(alue);
+  const [{ k: kohde, alerts }, tilat] = await Promise.all([load(alue), getTilat()]);
   if (!kohde && !alerts.length) notFound();
   const k: Kohde = kohde ?? { alue };
   const h = alerts.length ? hanke(alerts[0]) : null;
@@ -69,6 +71,7 @@ export default async function SitePage({ params }: PageProps<"/kohde/[alue]">) {
           <div className="links">
             {kp && <a href={kp} target="_blank" rel="noopener">Näytä kartalla (MML Karttapaikka)</a>}
             {rekisteri && <a href={rekisteri} target="_blank" rel="noopener">Hanke datakeskusrekisterissä</a>}
+            <Palaute alue={alue} label="Anna palautetta kohteesta" />
           </div>
           <p className="small">Laskettu {fmtD(k.laskettu)}. Kyse on havainnoista ja vihjeistä. Toimenpiteiden laillisuuden arvioi viranomainen.</p>
         </header>
@@ -157,7 +160,7 @@ export default async function SitePage({ params }: PageProps<"/kohde/[alue]">) {
 
         <section className="col" style={{ maxWidth: "none" }}>
           <h2>Hälytykset ({alerts.length})</h2>
-          <div className="cards">{cards.map((a) => <AlertCard key={a.id} a={a} inSite />)}</div>
+          <div className="cards">{cards.map((a) => <AlertCard key={a.id} a={a} inSite tila={tilat[a.id]} />)}</div>
         </section>
       </div>
     </div>

@@ -1,11 +1,14 @@
 import Link from "next/link";
 import { alertAnchor, areaText, fmtD, hanke, isHigh, karttapaikka, levelName, sitePath, TAG } from "@/lib/fmt";
+import type { Tila } from "@/lib/tilat-yhteiset";
 import type { CardAlert } from "@/lib/types";
+import { Palaute } from "./Palaute";
+import { StatusBox } from "./StatusBox";
 import { Thumb } from "./Thumb";
 
 const METSAKESKUS_URL = "https://www.metsakeskus.fi/fi/avoin-metsa-ja-luontotieto/aineistot-paikkatieto-ohjelmille/paikkatietoaineistot";
 
-export function AlertCard({ a, inSite }: { a: CardAlert; inSite: boolean }) {
+export function AlertCard({ a, inSite, tila }: { a: CardAlert; inSite: boolean; tila?: Tila }) {
   const high = isHigh(a);
   const h = hanke(a);
   const ev = a.todisteet || [];
@@ -36,6 +39,7 @@ export function AlertCard({ a, inSite }: { a: CardAlert; inSite: boolean }) {
           {ev.some((t) => (t.lahde || "").includes("metsäkeskus")) && (
             <a href={METSAKESKUS_URL} target="_blank" rel="noopener">Metsänkäyttöilmoitukset (Metsäkeskuksen avoin aineisto)</a>
           )}
+          <Palaute halytys={a.id} alue={a.alue} />
         </div>
         <details>
           <summary>Todisteet ({ev.length}) ja menetelmä</summary>
@@ -49,6 +53,7 @@ export function AlertCard({ a, inSite }: { a: CardAlert; inSite: boolean }) {
         </details>
       </div>
       <div className="thumb"><Thumb t={a.thumb} /><small>rajaus</small></div>
+      <StatusBox id={a.id} tila={tila} />
     </article>
   );
 }
