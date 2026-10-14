@@ -195,11 +195,13 @@ def detect(area_name: str, current: list[dict] | None = None, sarja: dict | None
                  "epävarma (lumi, pilvet), ja muutos voi olla myös aiempaa, toista toimenpidettä."),
                 perusteet, ["metsakeskus"], str(max(r.saapui for r, _, _ in early).date()))
 
-    # 6. Rakentamislupa ennen YVA:n päättymistä
+    # 6. Rakentamislupa ennen YVA:n päättymistä. Vain jos alueen kaikki hankkeet ovat YVA:ta edeltävässä vaiheessa:
+    # Mikkelin Visulahdessa luvat kuuluivat rakenteilla olevalle hankkeelle, mutta vaihe olisi tullut toisesta hankkeesta.
+    all_open = bool(projects) and len(open_phase) == len(projects)
     for a in current:
-        if (a.get("tyyppi") == "lupasignaali" and vaihe and "metsamaalla" in a["korotukset"] and "hankevyohykkeella" in a["korotukset"]
+        if (a.get("tyyppi") == "lupasignaali" and all_open and "metsamaalla" in a["korotukset"] and "hankevyohykkeella" in a["korotukset"]
                 and not a.get("ennen_hanketta")):
-            add("lupa_ennen_yva", f"Rakentamislupia metsämaalle ennen YVA:n päättymistä ({hanke})",
+            add("lupa_ennen_yva", f"Rakentamislupia metsämaalle ennen YVA:n päättymistä ({open_phase[0]['nimi']})",
                 (f"Hankevyöhykkeelle on kirjattu rakentamislupia kohtiin, jotka olivat ennen päätöstä metsää, vaikka "
                  f"hankkeen ympäristövaikutusten arviointi ei rekisterin mukaan ole päättynyt (vaihe: {vaihe}). Avoimesta luokituksesta ei näe, "
                  "liittyvätkö luvat hankkeeseen."),

@@ -19,9 +19,10 @@ def _decl(rows):
     return g
 
 
-def _setup(monkeypatch, vaihe, decl, current, permits_empty=True):
+def _setup(monkeypatch, vaihe, decl, current, permits_empty=True, muut=()):
     monkeypatch.setattr(config, "area", lambda n: _Area())
-    monkeypatch.setattr(alerts, "projects_for", lambda a: [{"nimi": "Hanke", "vaihe": vaihe, "vaihe_teksti": vaihe}])
+    monkeypatch.setattr(alerts, "projects_for", lambda a: [{"nimi": "Hanke", "vaihe": vaihe, "vaihe_teksti": vaihe}]
+                        + [{"nimi": f"Muu {v}", "vaihe": v, "vaihe_teksti": v} for v in muut])
     monkeypatch.setattr(alerts, "declarations", lambda a: decl)
     monkeypatch.setattr(alerts, "permits", lambda a: gpd.GeoDataFrame(
         {"pvm": [], "luokka": [], "toimenpide": [], "ala": []}, geometry=[], crs=3067))
@@ -73,6 +74,12 @@ def test_permit_before_project_is_not_a_situation(monkeypatch):
     decl = _decl([_row("a", 3, box(0, 0, 100, 100))])
     assert "lupa_ennen_yva" in _setup(monkeypatch, "kaavoitus", decl, [_lupa(False)])()
     assert "lupa_ennen_yva" not in _setup(monkeypatch, "kaavoitus", decl, [_lupa(True)])()
+
+
+def test_permit_not_situation_when_another_project_is_under_construction(monkeypatch):
+    decl = _decl([_row("a", 3, box(0, 0, 100, 100))])
+    assert "lupa_ennen_yva" not in _setup(monkeypatch, "esiselvitys", decl, [_lupa(False)], muut=["rakenteilla"])()
+    assert "lupa_ennen_yva" in _setup(monkeypatch, "esiselvitys", decl, [_lupa(False)], muut=["kaavoitus"])()
 
 
 def test_first_known_needs_dates_for_all_projects():
