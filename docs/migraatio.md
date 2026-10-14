@@ -35,8 +35,8 @@ analyysin ajastetusti.
    - Ajaa saman Python-putken; ei uudelleenkirjoitusta.
    - Uusi komento `hakkuuvahti paivitys`: kaikille alueille vain uusin kuukausi (S2 + S1 + Metsäkeskus + Ryhti),
      sitten change → alerts → kohde → keskeytys → export. **Toteutettu 14.10.** Haku ja muutosanalyysi ovat
-     inkrementaalisia (tulos bitilleen sama kuin täydessä ajossa). Muhos (suurin alue) 31 min → 5,2 min:
-     viranomaisaineistot 47 s, haku 4 s, analyysi 19 s, kohdenäkymän aikajana 3 min (seuraava kohde).
+     inkrementaalisia, samoin kohdenäkymän aikajana (tulos sama kuin täydessä ajossa). Muhos (suurin alue)
+     31 min → 2,5 min: viranomaisaineistot ~1 min (WFS-haut), haku 4 s, analyysi ja hälytykset ~1 min, kohde 23 s.
    - Export kirjoittaa tiedostot Vercel Blobiin (tai julkaisee uuden Vercel-deployn), ei ArtifactDataan.
    - Lokit ja virheilmoitus sähköpostiin, jos ajo epäonnistuu.
    - Vaihtoehto: GitHub Actions ei sovi (6 h raja, ei pysyvää välimuistia 17 Gt).
