@@ -447,6 +447,14 @@ function karttapaikka(km, zoom = 9) {
   u.search = new URLSearchParams({ lang: "fi", n: Math.round(km[1] * 1000), e: Math.round(km[0] * 1000), zoom: String(zoom) });
   return u.toString();
 }
+function tarkkaText(k) {
+  // Tarkka ei tue linkkiä sijaintiin ja päivään, joten annetaan koordinaatit ja päivä tekstinä.
+  const kp = k?.keskipiste;
+  if (!kp) return null;
+  const c = v => v.toLocaleString("fi-FI", { minimumFractionDigits: 4, maximumFractionDigits: 4 });
+  const pvm = /^\d{1,2}\.\d{1,2}\.\d{4}$/.test(k.kuvat?.jalkeen?.kuvaus || "") ? k.kuvat.jalkeen.kuvaus : null;
+  return ` näyttää samat Sentinel-2-kuvat Suomen ympäristökeskuksen ylläpitämänä. Siirry kohtaan ${c(kp[0])}° N, ${c(kp[1])}° E${pvm ? ` ja valitse päivä ${pvm}` : ""}. Pilvettömiä kuvia on vain osalta päivistä.`;
+}
 function areaText(a) {
   if (a.pinta_ala_vali_ha && a.pinta_ala_vali_ha[0] != null && a.pinta_ala_vali_ha[0] < a.pinta_ala_vali_ha[1])
     return `${fmtHa(a.pinta_ala_vali_ha[0])}–${fmtHa(a.pinta_ala_vali_ha[1])} ha ${a.pinta_alan_lahde}`;
@@ -823,6 +831,9 @@ function renderSite() {
       pics.append(fig);
     }
     sec.append(el("div", { class: "frame" }, pics));
+    const tk = tarkkaText(k);
+    if (tk) sec.append(el("p", { class: "small", style: "max-width:46rem" }, "Tarkista itse: ",
+      el("a", { href: "https://tarkka.syke.fi/", target: "_blank", rel: "noopener", text: "Syken Tarkka" }), tk));
     parts.push(sec);
   }
   const ol = outlineSvg(k || {}, alerts);
