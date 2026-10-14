@@ -66,13 +66,19 @@ analyysin ajastetusti.
 - Palvelin 7–15 €/kk, Vercel Hobby 0 € (kaupallinen käyttö vaatii Pro 20 $/kk; järjestökäyttö ei-kaupallista?),
   Neon ilmainen taso, Blob muutamia senttejä, domain ~15 €/v, sähköposti ilmaistasolla.
 
+## Päätetty 14.10.2026
+- **Ajo:** läppärillä toistaiseksi (ajastettu ajo WSL:ssä, tulokset Verceliin). VPS myöhemmin, jos läppäri ei riitä.
+- **Näkyvyys:** julkinen linkillä, `noindex` (ei hakukoneisiin pilottivaiheessa).
+- **Palaute:** vaatii Google-kirjautumisen.
+- **Ensihaku:** läppäri ajaa hankelistan loppuun; sillä välin rakennetaan `paivitys`-komento ja sivu.
+
 ## Avoimet päätökset (käyttäjä)
-1. Palvelin: Hetzner vai muu (Suomi/EU-sijainti)? Kuka maksaa (oma, järjestö)?
+1. ~~Palvelin~~ → läppäri toistaiseksi. Myöhemmin: Hetzner vai muu, kuka maksaa?
 2. Domain ja nimi (hakkuuvahti.fi?).
-3. Onko sivu täysin julkinen ja hakukoneissa, vai linkillä jaettava?
-4. Palaute: kirjautuminen vaaditaan vai anonyymi lomake (roskapostisuoja)?
+3. ~~Näkyvyys~~ → julkinen linkillä, noindex.
+4. ~~Palaute~~ → Google-kirjautuminen.
 5. Kuka ylläpitää ja vastaa tietosuojasta (rekisterinpitäjä)?
-6. Ajankohta: siirretäänkö hankelistan ensihaku palvelimelle heti, vai annetaan läppärin ajon valmistua?
+6. ~~Ensihaku~~ → läppäri ajaa loppuun.
 
 ## Riskit
 - Planetary Computerin saatavuus ja käyttöehdot jatkuvassa ajossa (vaihtoehto: Copernicus Data Space).
