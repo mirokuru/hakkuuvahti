@@ -11,6 +11,16 @@ import { Palaute } from "./Palaute";
 import { StatusBox } from "./StatusBox";
 import { Thumb } from "./Thumb";
 
+const YVA_LABEL: Record<string, string> = {
+  paattynyt: "YVA päättynyt", ei_tarvita: "YVA:ta ei sovelleta", kaynnissa: "YVA kesken", ei_tietoa: "YVA-tila ei tiedossa",
+};
+
+/** YVA-tila listariville; ei toisteta, jos vaihe jo kertoo sen ("YVA vireillä", "YVA päättynyt"). */
+function yvaLabel(k?: KohdeLyhyt): string | null {
+  if (!k?.yva_tila || /^YVA/.test(k.vaihe || "")) return null;
+  return YVA_LABEL[k.yva_tila] ?? null;
+}
+
 type Mode = "halytykset" | "kohteet";
 type F = { prio: string; kind: string; state: string; q: string; uudet: boolean };
 const ALL: F = { prio: "all", kind: "all", state: "all", q: "", uudet: false };
@@ -233,7 +243,7 @@ function Sites({ alerts, byKohde, tilat, latest }: { alerts: CardAlert[]; byKohd
           <li key={alue}>
             <details className={`lz-row lz-site ${hi ? "high" : "follow"}`}>
               <summary>
-                <span className="lz-kind"><i aria-hidden="true" />{k?.kunta || h?.kunta || ""}{(k?.vaihe || h?.vaihe_teksti) ? ` · ${k?.vaihe || h?.vaihe_teksti}` : ""}</span>
+                <span className="lz-kind"><i aria-hidden="true" />{[k?.kunta || h?.kunta, k?.vaihe || h?.vaihe_teksti, yvaLabel(k)].filter(Boolean).join(" · ")}</span>
                 <span className="lz-title">{k?.nimi || h?.nimi || alue}</span>
                 <span className="lz-meta">
                   <span>{list.length} hälytystä{hi && hi < list.length ? `, ${hi} korkea` : ""}</span>

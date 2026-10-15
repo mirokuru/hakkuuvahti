@@ -5,7 +5,7 @@ import { AlertCard } from "@/components/AlertCard";
 import { Palaute } from "@/components/Palaute";
 import { Chart } from "@/components/Chart";
 import { Situation } from "@/components/Situation";
-import { type Img, KeyFigures, Outline, Picture, StopSection } from "@/components/SiteParts";
+import { type Img, KeyFigures, Outline, Picture, StopSection, YvaSection } from "@/components/SiteParts";
 import { Timeline } from "@/components/Timeline";
 import { getAlerts, getKohde, getKohteet, imageUrl } from "@/lib/data";
 import { fmtD, fmtHa, hanke, isHigh, karttapaikka, sortAlerts, toCard } from "@/lib/fmt";
@@ -77,6 +77,8 @@ export default async function SitePage({ params }: PageProps<"/kohde/[alue]">) {
         </header>
 
         <KeyFigures k={k} alerts={alerts} />
+
+        {!!k.yva?.length && <YvaSection yva={k.yva} />}
 
         {(k.keskeytykset || []).map((o) => <StopSection key={o.pvm} o={o} imgs={imgs} />)}
 

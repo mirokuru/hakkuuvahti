@@ -19,7 +19,7 @@ import numpy as np
 import pandas as pd
 from shapely.geometry import box, mapping
 
-from . import config
+from . import config, yva
 
 log = logging.getLogger(__name__)
 
@@ -44,7 +44,8 @@ def projects_for(area: config.Area) -> list[dict]:
              "pinta_ala_ha": None if pd.isna(r.pinta_ala_ha) else float(r.pinta_ala_ha),
              "sijainti_tyyppi": r.sijainti_tyyppi,
              "lat": None if pd.isna(r.lat) else float(r.lat), "lon": None if pd.isna(r.lon) else float(r.lon),
-             "rekisteri_url": r.rekisteri_url, "ensimmainen_paatos": _first_decisions().get(r.id)}
+             "rekisteri_url": r.rekisteri_url, "ensimmainen_paatos": _first_decisions().get(r.id),
+             "yva": json.loads(r.yva) if isinstance(getattr(r, "yva", None), str) else None}
             for r in h.itertuples()]
 
 
@@ -283,7 +284,7 @@ def _fmt_d(d) -> str:
 
 def _escalations(projects: list[dict], p: dict) -> list[str]:
     out = []
-    if any(pr["vaihe"] in p["yva_open_phases"] for pr in projects):
+    if any(yva.is_open(pr, p["yva_open_phases"]) for pr in projects):
         out.append("yva_kesken")
     return out
 

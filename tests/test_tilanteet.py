@@ -93,3 +93,16 @@ def test_first_known_ignores_later_decisions_in_retro_run():
     pr = [{"ensimmainen_paatos": "2026-06-09"}]
     assert alerts.first_known(pr, "2025-09-10") is None
     assert alerts.first_known(pr, "2026-10-13") == pd.Timestamp("2026-06-09", tz="UTC")
+
+
+def test_no_clearing_before_yva_when_register_has_reasoned_conclusion(monkeypatch):
+    decl = _decl([_row("a", 260, box(0, 0, 2000, 1300))])
+    l4 = {"id": "x:4", "taso": 4, "pinta_alan_lahde": "havaittu", "pinta_ala_ha": 180.0, "pinta_ala_vali_ha": [120.0, 180.0],
+          "tapahtuma_pvm": "2026-06-01", "korotukset": [], "prioriteetti": "korkea", "otsikko": "Lähestyy (Hanke)"}
+    kinds = _setup(monkeypatch, "kaavoitus", decl, [l4])
+    assert "raivaus_ennen_yva" in kinds()
+    done = {"tila": "paattynyt", "paatelma_pvm": "2026-01-10", "teksti": "", "viimeisin": None}
+    monkeypatch.setattr(alerts, "projects_for", lambda a: [{"nimi": "Hanke", "vaihe": "kaavoitus",
+                                                             "vaihe_teksti": "kaavoitus", "yva": done}])
+    got = {t["tyyppi"] for t in tilanteet.detect("testi", current=[l4])}
+    assert "raivaus_ennen_yva" not in got and "kynnys_yva_tuntematon" not in got

@@ -1,6 +1,6 @@
 import { areaText, fmtD, fmtHa, shortLevel } from "@/lib/fmt";
 import { frameFor, scaleBarKm } from "@/lib/geo";
-import type { Alert, Keskeytys, Kohde } from "@/lib/types";
+import type { Alert, Keskeytys, Kohde, Yva } from "@/lib/types";
 import { ScaleBar } from "./Thumb";
 
 export type Img = { src: string; kuvaus: string };
@@ -109,6 +109,41 @@ export function StopSection({ o, imgs }: { o: Keskeytys; imgs: Record<string, Im
         )}
         <p className="small">{`Kymmenen metrin tarkkuudella ei näe koneita, murskausta, ojitusta tai pieniä maansiirtoja, eikä kuvista näe, kuka muutoksen teki. Laskettu ${fmtD(o.laskettu)}.`}</p>
       </div>
+    </section>
+  );
+}
+
+const YVA_STATE: Record<string, [string, string]> = {
+  paattynyt: ["calm", "YVA päättynyt"],
+  ei_tarvita: ["calm", "YVA:ta ei sovelleta"],
+  kaynnissa: ["follow", "YVA kesken"],
+  ei_tietoa: ["follow", "YVA-tila ei tiedossa"],
+};
+
+/** YVA-menettelyn tila datakeskusrekisterin mukaan. Vain tosiasiat ja lähde: ei arviota laillisuudesta. */
+export function YvaSection({ yva }: { yva: Yva[] }) {
+  if (!yva.length) return null;
+  return (
+    <section className="col" style={{ maxWidth: "none" }}>
+      <h2>YVA-menettely</h2>
+      {yva.map((y, i) => {
+        const [cls, label] = YVA_STATE[y.tila] || ["follow", y.tila];
+        const v = y.viimeisin;
+        return (
+          <div key={y.rekisteri_url || i} className="frame stop">
+            <span className={`stopchip ${cls}`}>{label}</span>
+            {yva.length > 1 && y.hanke && <b>{y.hanke}</b>}
+            <p>{y.teksti}{y.diaarinumero ? ` Diaarinumero ${y.diaarinumero}.` : ""}</p>
+            {v?.kuvaus && <p className="small">{`Viimeisin YVA-merkintä${v.pvm ? ` ${fmtD(v.pvm)}` : ""}${v.viranomainen ? ` (${v.viranomainen})` : ""}: ${v.kuvaus}`}</p>}
+            {y.ajoitus && <p>{y.ajoitus.teksti}</p>}
+            <div className="links">
+              {y.lahde_url && y.lahde_url !== y.rekisteri_url && <a href={y.lahde_url} target="_blank" rel="noopener">YVA-asiakirja (ymparisto.fi)</a>}
+              {y.rekisteri_url && <a href={y.rekisteri_url} target="_blank" rel="noopener">Lähde: datakeskusrekisteri</a>}
+            </div>
+            <p className="small">{`Tila on päätelty automaattisesti Datakeskushankkeiden kansallisen rekisterin (CC BY 4.0) päätöskirjauksista${y.vaihe_vahvistettu ? "; hankkeen vaihe on rekisterin ylläpitäjän vahvistama" : ""}. Rekisteri on esiversio, joten tarkista tieto alkuperäisestä lähteestä. Työkalu ei arvioi, oliko jokin toimenpide sallittu: sen arvioi viranomainen.`}</p>
+          </div>
+        );
+      })}
     </section>
   );
 }
