@@ -20,7 +20,7 @@ import requests
 import yaml
 from shapely.geometry import box, shape
 
-from . import config
+from . import config, yva
 
 log = logging.getLogger(__name__)
 URL = "https://www.datakeskusrekisteri.fi/data/hankkeet.json"
@@ -60,6 +60,7 @@ def load(path: Path) -> gpd.GeoDataFrame:
             "rekisteri_url": f"https://www.datakeskusrekisteri.fi/hankkeet/{h['id']}",
             "alue_geom": json.dumps(h["sijainti_alue"]) if h["sijainti_alue"] else None,
             "lat": h["sijainti_lat"], "lon": h["sijainti_lon"],
+            "yva": json.dumps(yva.from_record(x), ensure_ascii=False),
         })
     df = pd.DataFrame(rows)
     g = gpd.GeoDataFrame(df, geometry=gpd.points_from_xy(df.lon, df.lat), crs=4326)

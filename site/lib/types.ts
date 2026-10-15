@@ -57,11 +57,29 @@ export interface Tilanne extends TilanneLyhyt {
   halytykset?: string[];
 }
 
+/** YVA-menettelyn tila datakeskusrekisterin mukaan (src/hakkuuvahti/yva.py). */
+export type YvaTila = "paattynyt" | "ei_tarvita" | "kaynnissa" | "ei_tietoa";
+
+export interface Yva {
+  hanke?: string;
+  tila: YvaTila;
+  teksti: string;
+  paatelma_pvm?: string | null;
+  diaarinumero?: string | null;
+  viimeisin?: { pvm?: string | null; kuvaus?: string | null; viranomainen?: string | null } | null;
+  lahde_url?: string | null;
+  rekisteri_url?: string | null;
+  vaihe_viranomaislahteesta?: boolean;
+  vaihe_vahvistettu?: boolean;
+  ajoitus?: { suhde: "ennen_paatelmaa" | "paatelman_jalkeen" | "paatelma_puuttuu"; teksti: string } | null;
+}
+
 export interface KohdeLyhyt {
   alue: string;
   nimi?: string;
   kunta?: string;
   vaihe?: string;
+  yva_tila?: YvaTila | null;
   keskipiste_km?: [number, number];
   laskettu?: string;
   tilanteet: TilanneLyhyt[];
@@ -121,6 +139,7 @@ export interface Kohde extends Omit<KohdeLyhyt, "tilanteet"> {
   vyohyke?: Geometry;
   vyohyke_ha?: number;
   ensimmainen_muutos?: string | null;
+  yva?: Yva[];
   aikajana?: AikajanaTapahtuma[];
   sarja?: Sarja;
   tilanteet?: Tilanne[];

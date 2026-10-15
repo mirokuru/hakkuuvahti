@@ -26,3 +26,7 @@ ei julkaista. Kohdat, joissa on merkintä **[tarkista]**, varmistetaan ennen jul
 - Datakeskusrekisteri on yksityishenkilön ylläpitämä esiversio (2026-10). Osa sijainneista on arvioita
   (`sijainti_tyyppi = arvio`), ja 25 seurattavalta hankkeelta sijainti puuttuu. Kopio tallennetaan
   päivämäärällä `data/hankkeet/`-hakemistoon, jotta tulokset ovat toistettavissa.
+- YVA-menettelyn tila (`yva.py`) päätellään rekisterin päätöskirjauksista (`paatokset`, `viimeisin_paatos`):
+  perusteltu päätelmä = päättynyt, päätös ettei YVA:ta sovelleta = ei tarvita, ohjelma tai lausunto YVA:ta
+  edeltävässä vaiheessa = kesken. Tulkinta on tekstihaku, joten se voi erehtyä (esim. voimajohdon YVA kirjautuu
+  datakeskushankkeelle). Tila näytetään aina lähteen kanssa, eikä siitä päätellä laillisuutta.

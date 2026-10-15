@@ -24,7 +24,7 @@ from datetime import date
 import numpy as np
 import pandas as pd
 
-from . import alerts, config
+from . import alerts, config, yva
 
 log = logging.getLogger(__name__)
 
@@ -56,6 +56,20 @@ def _kesk_perusteet(o: dict) -> list[str]:
     return out
 
 
+def _yva_perusteet(pr: dict) -> list[str]:
+    """Rekisterin YVA-merkinnät perusteiksi: diaarinumero ja viimeisin YVA:a koskeva päätös."""
+    y = yva.of(pr)
+    out = []
+    if y.get("diaarinumero"):
+        out.append(f"YVA-diaarinumero rekisterissä: {y['diaarinumero']}.")
+    last = y.get("viimeisin")
+    if last and last.get("kuvaus"):
+        kuvaus = last["kuvaus"].rstrip(".")
+        out.append(f"Viimeisin rekisteriin kirjattu YVA-merkintä ({alerts._fmt_d(last['pvm'])}): {kuvaus}."
+                   if last.get("pvm") else f"Viimeisin rekisteriin kirjattu YVA-merkintä: {kuvaus}.")
+    return out
+
+
 def detect(area_name: str, current: list[dict] | None = None, sarja: dict | None = None,
            keskeytykset: list[dict] | None = None) -> list[dict]:
     area = config.area(area_name)
@@ -67,7 +81,7 @@ def detect(area_name: str, current: list[dict] | None = None, sarja: dict | None
     perm = alerts.permits(area)
     zone = alerts.project_zone(area, decl, projects, p, today)
     current = current if current is not None else alerts.run(area_name, asof=today)
-    open_phase = [pr for pr in projects if pr["vaihe"] in p["yva_open_phases"]]
+    open_phase = [pr for pr in projects if yva.is_open(pr, p["yva_open_phases"])]
     vaihe = open_phase[0]["vaihe_teksti"] if open_phase else None
     hanke = projects[0]["nimi"] if projects else area_name
     out = []
@@ -86,7 +100,7 @@ def detect(area_name: str, current: list[dict] | None = None, sarja: dict | None
     cleared = max(observed, sum(a["pinta_ala_ha"] or 0 for a in sat))
     # 1. Raivaus ennen YVA:n päättymistä
     if vaihe and cleared >= s.get("clearing_ha", 50):
-        perusteet = [f"Datakeskusrekisterin mukaan hankkeen vaihe on {vaihe}."]
+        perusteet = [f"Datakeskusrekisterin mukaan hankkeen vaihe on {vaihe}."] + _yva_perusteet(open_phase[0])
         if l4h:
             a = max(l4h, key=lambda a: a["pinta_ala_ha"])
             lo, hi = a["pinta_ala_vali_ha"]
@@ -102,10 +116,10 @@ def detect(area_name: str, current: list[dict] | None = None, sarja: dict | None
 
     # 1b. Kynnys ylittyy, eikä YVA:n päättymisestä ole tietoa (vaihe ei kesken, mutta ei myöskään "YVA päättynyt")
     exceeds = [a for a in current if a["taso"] == 4 and "ylittaa_200ha" in a["korotukset"]]
-    done = any(pr["vaihe"] == "yva_paattynyt" for pr in projects)
+    done = any(yva.is_done(pr) for pr in projects)
     if exceeds and not vaihe and not done:
-        perusteet = [f"Datakeskusrekisterin mukaan hankkeen vaihe on {projects[0]['vaihe_teksti']}." if projects
-                     else "Hanketta ei ole datakeskusrekisterissä."]
+        perusteet = ([f"Datakeskusrekisterin mukaan hankkeen vaihe on {projects[0]['vaihe_teksti']}."]
+                     + _yva_perusteet(projects[0]) if projects else ["Hanketta ei ole datakeskusrekisterissä."])
         perusteet += [a["otsikko"].split(" (")[0] + f" (tilanne {alerts._fmt_d(a['tapahtuma_pvm'])})." for a in exceeds]
         add("kynnys_yva_tuntematon", f"YVA-kynnys ylittyy, YVA-menettelyn tila ei ole tiedossa ({hanke})",
             ("Ilmoitettu tai havaittu maankäyttömuodon muutos ylittää YVA-lain 200 ha:n kynnyksen, mutta "

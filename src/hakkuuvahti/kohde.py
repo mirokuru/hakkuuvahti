@@ -195,12 +195,17 @@ def run(area_name: str) -> dict:
     c = zone.representative_point()
     lon, lat = to_wgs.transform(c.x, c.y)
     pr = projects[0] if projects else {}
+    from . import yva
+
+    first_d = str(first.date()) if first is not None else None
+    yvat = [{"hanke": x.get("nimi"), **yva.of(x), "ajoitus": yva.timing(yva.of(x), first_d)}
+            for x in projects if yva.of(x)]
     doc = {
         "alue": area_name, "nimi": pr.get("nimi") or area_name, "kunta": pr.get("kunta"),
         "vaihe": pr.get("vaihe_teksti"), "rekisteri_url": pr.get("rekisteri_url"), "rooli": area.role,
         "keskipiste": [round(lat, 5), round(lon, 5)], "keskipiste_km": [round(c.x / 1000, 1), round(c.y / 1000, 1)],
         "vyohyke": zw, "vyohyke_ha": round(zone.area / 1e4),
-        "ensimmainen_muutos": str(first.date()) if first is not None else None,
+        "ensimmainen_muutos": first_d, "yva": yvat,
         "aikajana": tl, "sarja": sr, "kuvat": imgs, "tilanteet": tila, "keskeytykset": kesk, "laskettu": str(date.today()),
     }
     (area.out_dir / "kohde.json").write_text(json.dumps(doc, ensure_ascii=False))
