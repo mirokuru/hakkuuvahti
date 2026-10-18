@@ -112,6 +112,17 @@ def is_done(project: dict) -> bool:
     return project.get("vaihe") == "yva_paattynyt" or of(project).get("tila") in DONE
 
 
+SUMMARY_ORDER = ("kaynnissa", "paattynyt", "ei_tarvita")
+
+
+def summary(yvat: list[dict]) -> dict:
+    """Alueen listariville yksi YVA-tila: tärkein tiedossa oleva (kesken > päättynyt > ei sovelleta), ja
+    kuinka monta alueen hankkeista se koskee. Ilman tätä usean hankkeen alueella näkyisi vain ensimmäinen."""
+    tilat = [y.get("tila") for y in yvat]
+    tila = next((t for t in SUMMARY_ORDER if t in tilat), "ei_tietoa" if tilat else None)
+    return {"yva_tila": tila, "yva_hankkeita": tilat.count(tila) if tila else 0, "hankkeita": len(tilat)}
+
+
 def timing(y: dict, first_change: str | None) -> dict | None:
     """Neutraali ajoitusrivi: milloin ensimmäinen merkittävä muutos havaittiin suhteessa perusteltuun päätelmään.
     Ei arvioi, kuuluiko muutos hankkeen toteuttamiseen."""

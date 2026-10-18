@@ -15,10 +15,15 @@ const YVA_LABEL: Record<string, string> = {
   paattynyt: "YVA päättynyt", ei_tarvita: "YVA:ta ei sovelleta", kaynnissa: "YVA kesken", ei_tietoa: "YVA-tila ei tiedossa",
 };
 
-/** YVA-tila listariville; ei toisteta, jos vaihe jo kertoo sen ("YVA vireillä", "YVA päättynyt"). */
+/** YVA-tila listariville; ei toisteta, jos yhden hankkeen alueella vaihe jo kertoo sen ("YVA vireillä").
+ * Usean hankkeen alueella kerrotaan, monenko hankkeen tila on kyseessä. */
 function yvaLabel(k?: KohdeLyhyt): string | null {
-  if (!k?.yva_tila || /^YVA/.test(k.vaihe || "")) return null;
-  return YVA_LABEL[k.yva_tila] ?? null;
+  if (!k?.yva_tila) return null;
+  const monta = (k.hankkeita ?? 1) > 1;
+  if (!monta && /^YVA/.test(k.vaihe || "")) return null;
+  const label = YVA_LABEL[k.yva_tila];
+  if (!label) return null;
+  return monta && k.yva_tila !== "ei_tietoa" ? `${label} (${k.yva_hankkeita}/${k.hankkeita} hankkeesta)` : label;
 }
 
 type Mode = "halytykset" | "kohteet";

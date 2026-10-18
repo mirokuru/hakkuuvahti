@@ -80,6 +80,9 @@ export interface KohdeLyhyt {
   kunta?: string;
   vaihe?: string;
   yva_tila?: YvaTila | null;
+  /** Kuinka moni alueen hankkeista on tilassa yva_tila; hankkeita = alueen hankkeet yhteensä. */
+  yva_hankkeita?: number;
+  hankkeita?: number;
   keskipiste_km?: [number, number];
   laskettu?: string;
   tilanteet: TilanneLyhyt[];

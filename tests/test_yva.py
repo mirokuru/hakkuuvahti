@@ -61,3 +61,11 @@ def test_timing_is_neutral_and_ordered():
     assert t["suhde"] == "paatelma_puuttuu" and "15.3.2026" in t["teksti"]
     assert yva.timing({"tila": "ei_tietoa"}, "2026-03-15") is None
     assert yva.timing(done, None) is None
+
+
+def test_summary_prefers_known_status_and_counts_projects():
+    s = yva.summary([{"tila": "ei_tietoa"}, {"tila": "ei_tarvita"}, {"tila": "ei_tietoa"}])
+    assert s == {"yva_tila": "ei_tarvita", "yva_hankkeita": 1, "hankkeita": 3}
+    assert yva.summary([{"tila": "paattynyt"}, {"tila": "kaynnissa"}])["yva_tila"] == "kaynnissa"
+    assert yva.summary([{"tila": "ei_tietoa"}])["yva_tila"] == "ei_tietoa"
+    assert yva.summary([]) == {"yva_tila": None, "yva_hankkeita": 0, "hankkeita": 0}

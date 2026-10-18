@@ -11,7 +11,7 @@ from datetime import datetime, timezone
 
 from shapely.geometry import mapping, shape
 
-from . import config
+from . import config, yva
 
 log = logging.getLogger(__name__)
 DROP = {"tila", "huomio"}  # tila pidetään sivun omassa tietokannassa (käyttäjät merkitsevät)
@@ -148,7 +148,7 @@ def _sivu(now: str, docs: list[dict]) -> None:
         doc.update(kuvat=kuvat, viety=now)
         (tmp / "kohteet" / f"{doc_id(name)}.json").write_text(json.dumps(doc, ensure_ascii=False))
         summary.append({k: doc.get(k) for k in ("alue", "nimi", "kunta", "vaihe", "keskipiste_km", "laskettu")}
-                       | {"yva_tila": ((doc.get("yva") or [{}])[0]).get("tila")}
+                       | yva.summary(doc.get("yva") or [])
                        | {"tilanteet": [{"id": t["id"], "otsikko": t["otsikko"], "pvm": t.get("pvm")}
                                         for t in doc.get("tilanteet") or []]})
     (tmp / "kohteet.json").write_text(json.dumps(summary, ensure_ascii=False))
