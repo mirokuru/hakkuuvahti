@@ -45,3 +45,16 @@ areas:
     role: negative   # tavallinen metsätalousalue, ei datakeskushankkeita rekisterissä
     description: Puolanka, 10 x 10 km metsätalousaluetta. Mittaa väärien hälytysten tasoa.
     bbox: [516300, 7198000, 526300, 7208000]
+  myllypuro:
+    role: watch      # kaupungin datakeskusselvityksen sijaintivaihtoehto, ei datakeskusrekisterissä
+    name: Myllypuron laitosalue, Helsinki
+    description: >
+      Helsingin kaupungin datakeskusselvityksen sijaintivaihtoehto (HEL 2026-008612, liite 1 5.10.2026:
+      rakentamisvalmius 2028, 40 MW; Yle 18.10.2026). Helenin Myllypuron huippulämpökeskuksen ja
+      voimalaitoksen alue (OSM, n. 60.226 N, 25.079 E); Business Finlandin kohdekuvauksen mukaan n. 1 ha
+      olemassa oleva rakennus. Lisätty 19.10.2026, 2 x 2 km.
+    bbox: [392600, 6677100, 394600, 6679100]
+    kohde:   # kohdenäkymän otsikkotiedot, kun hanketta ei ole datakeskusrekisterissä
+      nimi: Myllypuron laitosalue, Helsinki
+      kunta: Helsinki
+      vaihe_teksti: kaupungin sijaintiselvitys

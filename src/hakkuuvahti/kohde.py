@@ -194,7 +194,7 @@ def run(area_name: str) -> dict:
     zw = alerts._wgs(zone.simplify(20), area.crs)
     c = zone.representative_point()
     lon, lat = to_wgs.transform(c.x, c.y)
-    pr = projects[0] if projects else {}
+    pr = projects[0] if projects else area.meta.get("kohde", {})  # areas.yaml: kohde ilman rekisterin hanketta
     from . import yva
 
     first_d = str(first.date()) if first is not None else None
