@@ -38,7 +38,8 @@ def _run(tmp_path, fake):
 
 def _values(tmp_path):
     with xr.open_dataset(tmp_path / "s2" / "2026-10.nc") as ds:
-        return {str(t)[:10]: float(v) for t, v in zip(ds.time.values, ds.v.values[:, 0])}
+        v = ds.v.isel({d: 0 for d in ds.v.dims if d != "time"})
+        return {str(t)[:10]: float(x) for t, x in zip(ds.time.values, v.values)}
 
 
 def test_only_new_days_are_loaded(monkeypatch, tmp_path):
@@ -74,3 +75,24 @@ def test_without_seen_file_month_is_fetched_whole(monkeypatch, tmp_path):
     (tmp_path / "s2" / "2026-10.seen.json").unlink()
     _run(tmp_path, fake)
     assert fake.loaded == [["a", "b"], ["a", "b"]]
+
+
+class FakeCrs(Fake):
+    """Kuten oikea haku: rio.write_crs lisää spatial_ref-koordinaatin, joka tallentuu tiedostoon muuttujana."""
+
+    def load(self, m, items):
+        import rioxarray  # noqa: F401
+
+        ds = super().load(m, items).expand_dims(x=[0, 1], axis=2)  # x ja y: muuttujat saavat grid_mapping-määreen
+        ds.v.encoding.update(dtype="int16", _FillValue=-32768)
+        return ds.rio.write_crs("EPSG:3067")
+
+
+def test_merge_with_crs_coordinate(monkeypatch, tmp_path):
+    # Espoo ja Muhos 10/2026: "{'spatial_ref'} is a coordinate in some datasets but not others"
+    monkeypatch.setattr(stacio, "check_storage", lambda p: None)
+    fake = FakeCrs([_item("a", 1)])
+    _run(tmp_path, fake)
+    fake.items += [_item("b", 5)]
+    _run(tmp_path, fake)
+    assert _values(tmp_path) == {"2026-10-01": 1, "2026-10-05": 1}

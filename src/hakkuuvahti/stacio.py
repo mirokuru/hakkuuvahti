@@ -91,13 +91,14 @@ def _merge(nc: Path, new: xr.Dataset | None, days: set) -> xr.Dataset | None:
     """Vanhan kuukausitiedoston päivät, joille tuli uusia STAC-kohteita, korvataan uudella haulla."""
     if not nc.exists():
         return new
-    with xr.open_dataset(nc) as f:
+    # decode_coords="all": spatial_ref (grid_mapping) koordinaatiksi kuten uudessa haussa (rio.write_crs);
+    # muuten concat kaatuu: "{'spatial_ref'} is a coordinate in some datasets but not others" (Espoo 10/2026)
+    with xr.open_dataset(nc, decode_coords="all") as f:
         old = f.load()
     keep = ~np.isin(pd.DatetimeIndex(old.time.values).date, list(days))
     old = old.isel(time=keep)
-    for v in old.data_vars:  # tiedoston lukuun liittyvät koodausavaimet eivät kelpaa kirjoitukseen
-        old[v].encoding = {k: old[v].encoding[k] for k in ("dtype", "scale_factor", "_FillValue")
-                           if k in old[v].encoding}
+    for var in old.variables.values():  # tiedoston lukuun liittyvät koodausavaimet eivät kelpaa kirjoitukseen
+        var.encoding = {k: var.encoding[k] for k in ("dtype", "scale_factor", "_FillValue") if k in var.encoding}
     if new is None or new.sizes.get("time", 0) == 0:
         return old if old.sizes["time"] else None
     out = xr.concat([old, new], dim="time", data_vars="minimal", coords="minimal", compat="override").sortby("time")
