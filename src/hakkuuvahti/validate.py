@@ -33,7 +33,9 @@ def _raster(geoms, grid: dict) -> np.ndarray:
 
 def reference_masks(area: config.Area, grid: dict, forest: np.ndarray) -> tuple[np.ndarray, np.ndarray, gpd.GeoDataFrame]:
     v = area.meta.get("validation", {})
-    decl = gpd.read_file(area.cache_dir / "ref.gpkg", layer="metsankayttoilmoitukset")
+    from .alerts import declarations_raw
+
+    decl = declarations_raw(area)
     decl["DECLARATIONARRIVALDATE"] = pd.to_datetime(decl["DECLARATIONARRIVALDATE"], utc=True)
     sel = decl[(decl.CUTTINGPURPOSE == v.get("cutting_purpose", 5))
                & (decl.DECLARATIONARRIVALDATE >= pd.Timestamp(str(v.get("declarations_from", "2026-01-01")), tz="UTC"))]

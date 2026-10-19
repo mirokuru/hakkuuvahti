@@ -75,9 +75,29 @@ def first_known(projects: list[dict], asof: str | None = None) -> pd.Timestamp |
     return pd.Timestamp(min(ds), tz="UTC")
 
 
+DECL_RAW = ["FORESTUSEDECLARATIONNUMBER", "AREA", "DECLARATIONARRIVALDATE", "UPDATETIME", "CUTTINGPURPOSE",
+            "CUTTINGREALIZATIONPRACTICE", "DECLARATIONSTATE"]
+
+
+def declarations_raw(area: config.Area) -> gpd.GeoDataFrame:
+    """Metsänkäyttöilmoitusten kuviot. Tyhjää tasoa ei tallenneta (fetch_ref), joten alueella, jolla ilmoituksia ei
+    ole lainkaan (Myllypuro, kaupunkialue), palautetaan tyhjä taulu."""
+    import pyogrio
+
+    path = area.cache_dir / "ref.gpkg"
+    if not path.exists() or "metsankayttoilmoitukset" not in pyogrio.list_layers(path)[:, 0]:
+        return gpd.GeoDataFrame({c: [] for c in DECL_RAW}, geometry=[], crs=area.crs)
+    return gpd.read_file(path, layer="metsankayttoilmoitukset")
+
+
 def declarations(area: config.Area) -> gpd.GeoDataFrame:
     """Ilmoitukset ilmoitusnumeroittain: kuviot yhdistetty, pinta-alat summattu."""
-    d = gpd.read_file(area.cache_dir / "ref.gpkg", layer="metsankayttoilmoitukset")
+    d = declarations_raw(area)
+    if d.empty:
+        return gpd.GeoDataFrame({"FORESTUSEDECLARATIONNUMBER": [], "ha": [], "saapui": pd.to_datetime([], utc=True),
+                                 "paivitetty": pd.to_datetime([], utc=True), "CUTTINGPURPOSE": [],
+                                 "CUTTINGREALIZATIONPRACTICE": [], "DECLARATIONSTATE": []},
+                                geometry=[], crs=d.crs)
     for c in ("DECLARATIONARRIVALDATE", "UPDATETIME"):
         d[c] = pd.to_datetime(d[c], utc=True)
     d = d[d.intersects(box(*area.bbox))]
