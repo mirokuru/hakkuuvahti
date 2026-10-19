@@ -106,3 +106,34 @@ def test_no_clearing_before_yva_when_register_has_reasoned_conclusion(monkeypatc
                                                              "vaihe_teksti": "kaavoitus", "yva": done}])
     got = {t["tyyppi"] for t in tilanteet.detect("testi", current=[l4])}
     assert "raivaus_ennen_yva" not in got and "kynnys_yva_tuntematon" not in got
+
+
+def _titles(monkeypatch, vaihe, current, yva_tila=None):
+    decl = _decl([_row("a", 3, box(0, 0, 100, 100))])
+    _setup(monkeypatch, vaihe, decl, current)
+    pr = {"nimi": "Hanke", "vaihe": vaihe, "vaihe_teksti": vaihe, "kunta": "Helsinki"}
+    if yva_tila:
+        pr["yva"] = {"tila": yva_tila}
+    monkeypatch.setattr(alerts, "projects_for", lambda a: [pr])
+    return {t["tyyppi"]: t["otsikko"] for t in tilanteet.detect("testi", current=current)}
+
+
+def test_permit_title_says_yva_unknown_when_no_yva_records(monkeypatch):
+    t = _titles(monkeypatch, "esiselvitys", [_lupa(False)])["lupa_ennen_yva"]
+    assert "YVA:n tila ei tiedossa" in t and "päättymistä" not in t
+    t = _titles(monkeypatch, "kaavoitus", [_lupa(False)], yva_tila="kaynnissa")["lupa_ennen_yva"]
+    assert "ennen YVA:n päättymistä" in t
+
+
+def test_permit_in_other_municipality_is_not_a_situation(monkeypatch):
+    lupa = _lupa(False) | {"toinen_kunta": "Vantaa", "prioriteetti": "seuranta"}
+    assert "lupa_ennen_yva" not in _titles(monkeypatch, "esiselvitys", [lupa])
+
+
+def test_other_municipality_only_when_all_permits_elsewhere():
+    projects = [{"kunta": "Helsinki"}]
+    g = lambda *k: gpd.GeoDataFrame({"kunta": list(k)}, geometry=[box(0, 0, 1, 1)] * len(k), crs=3067)  # noqa: E731
+    assert alerts._other_municipality(g("092"), projects) == "Vantaa"
+    assert alerts._other_municipality(g("092", "091"), projects) is None
+    assert alerts._other_municipality(g("091"), projects) is None
+    assert alerts._other_municipality(g("092"), [{"kunta": "Tuntematon"}]) is None

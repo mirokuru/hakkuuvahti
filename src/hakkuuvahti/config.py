@@ -45,6 +45,11 @@ def sources() -> dict:
     return _yaml("sources.yaml")
 
 
+def kunnat() -> dict[str, str]:
+    """Kunnan nimi -> kuntanumero (Tilastokeskus), Ryhdin lupien vertaamiseksi rekisterin kuntaan."""
+    return _yaml("kunnat.yaml")
+
+
 def params() -> dict:
     return _yaml("params.yaml")
 

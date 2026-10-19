@@ -12,6 +12,7 @@ ei julkaista. Kohdat, joissa on merkintä **[tarkista]**, varmistetaan ennen jul
 | Ryhti: kaavat, rakennukset, luvat | Syke / Rakennetun ympäristön tietojärjestelmä | Avoin, ei avainta. Ehdot: Syken "Käyttölupa ja vastuut" **[tarkista]** | Syke, Ryhti |
 | Ortokuvat, kiinteistörajat | Maanmittauslaitos | CC BY 4.0, API-avain | Maanmittauslaitos |
 | Datakeskushankkeet (hankelista) | [Datakeskushankkeiden kansallinen rekisteri](https://www.datakeskusrekisteri.fi/), `/data/hankkeet.json` | CC BY 4.0 (robots.txt sallii) | "Datakeskushankkeiden kansallinen rekisteri (www.datakeskusrekisteri.fi)" |
+| Kuntanumerot (`config/kunnat.yaml`) | Tilastokeskus, kuntaluokitus 1.1.2026 | CC BY 4.0 | Tilastokeskus |
 | YVA-hankkeet | ymparisto.fi | **[tarkista käyttöehdot ja robots.txt ennen raavintaa]** | |
 
 ## Rajapintojen huomioita (tarkistettu 2026-10-12)

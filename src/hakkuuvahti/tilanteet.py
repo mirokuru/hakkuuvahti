@@ -70,6 +70,17 @@ def _yva_perusteet(pr: dict) -> list[str]:
     return out
 
 
+def _yva_ilmaus(pr: dict) -> tuple[str, str]:
+    """Otsikon ja kuvauksen ilmaus YVA:n tilasta. "Ennen YVA:n päättymistä" vain, kun menettely on rekisterin mukaan
+    käynnissä; esiselvitys- tai kaavoitusvaiheen hankkeesta, jolla ei ole YVA-merkintöjä, ei tiedetä, onko YVA alkanut
+    tai tarvitaanko sitä (Heikinlaakso 10/2026)."""
+    if yva.of(pr).get("tila") == "kaynnissa" or pr.get("vaihe") == "yva_vireilla":
+        return ("ennen YVA:n päättymistä",
+                "vaikka hankkeen ympäristövaikutusten arviointi ei rekisterin mukaan ole päättynyt")
+    return ("– YVA:n tila ei tiedossa",
+            "eikä rekisteristä käy ilmi, onko hankkeen ympäristövaikutusten arviointi aloitettu tai päättynyt")
+
+
 def detect(area_name: str, current: list[dict] | None = None, sarja: dict | None = None,
            keskeytykset: list[dict] | None = None) -> list[dict]:
     area = config.area(area_name)
@@ -108,9 +119,9 @@ def detect(area_name: str, current: list[dict] | None = None, sarja: dict | None
                              f"{alerts._fmt_ha(hi)} ha (Sentinel-2, tilanne {alerts._fmt_d(a['tapahtuma_pvm'])}).")
         for a in sat:
             perusteet.append(f"{a['otsikko'].split(' (')[0]} (alkoi {alerts._fmt_d(a['tapahtuma_pvm'])}).")
-        add("raivaus_ennen_yva", f"Laajaa metsän raivausta ennen YVA:n päättymistä ({hanke})",
-            (f"Hankealueella näkyy laaja metsänpeitteen muutos, vaikka hankkeen ympäristövaikutusten arviointi ei "
-             f"rekisterin mukaan ole päättynyt (vaihe: {vaihe}). YVA-lain mukaan arviointi tehdään ennen hankkeen toteuttamista; sen, "
+        ots, kuv = _yva_ilmaus(open_phase[0])
+        add("raivaus_ennen_yva", f"Laajaa metsän raivausta {ots} ({hanke})",
+            (f"Hankealueella näkyy laaja metsänpeitteen muutos, {kuv} (vaihe: {vaihe}). YVA-lain mukaan arviointi tehdään ennen hankkeen toteuttamista; sen, "
              "kuuluuko raivaus hankkeen toteuttamiseen, arvioi viranomainen."),
             perusteet, ["lvv", "rakennusvalvonta", "vinkki"], today, l4h + sat)
 
@@ -214,10 +225,13 @@ def detect(area_name: str, current: list[dict] | None = None, sarja: dict | None
     all_open = bool(projects) and len(open_phase) == len(projects)
     for a in current:
         if (a.get("tyyppi") == "lupasignaali" and all_open and "metsamaalla" in a["korotukset"] and "hankevyohykkeella" in a["korotukset"]
-                and not a.get("ennen_hanketta")):
-            add("lupa_ennen_yva", f"Rakentamislupia metsämaalle ennen YVA:n päättymistä ({open_phase[0]['nimi']})",
-                (f"Hankevyöhykkeelle on kirjattu rakentamislupia kohtiin, jotka olivat ennen päätöstä metsää, vaikka "
-                 f"hankkeen ympäristövaikutusten arviointi ei rekisterin mukaan ole päättynyt (vaihe: {vaihe}). Avoimesta luokituksesta ei näe, "
+                and not a.get("ennen_hanketta") and not a.get("toinen_kunta")):
+            ots, kuv = _yva_ilmaus(open_phase[0])
+            if ots.startswith("–"):
+                ots = "hankevyöhykkeellä " + ots
+            add("lupa_ennen_yva", f"Rakentamislupia metsämaalle {ots} ({open_phase[0]['nimi']})",
+                (f"Hankevyöhykkeelle on kirjattu rakentamislupia kohtiin, jotka olivat ennen päätöstä metsää, {kuv} "
+                 f"(vaihe: {vaihe}). Avoimesta luokituksesta ei näe, "
                  "liittyvätkö luvat hankkeeseen."),
                 [f"Datakeskusrekisterin mukaan hankkeen vaihe on {vaihe}.", a["kuvaus"].split(" Avoimesta")[0]],
                 ["rakennusvalvonta", "lvv"], a["tapahtuma_pvm"], [a])

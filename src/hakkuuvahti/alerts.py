@@ -103,7 +103,7 @@ def permits(area: config.Area) -> gpd.GeoDataFrame:
     try:
         g = gpd.read_file(area.cache_dir / "ref.gpkg", layer="ryhti_lupa_rakennukset")
     except Exception:  # noqa: BLE001 - tasoa ei ole (aja `hakkuuvahti ref`)
-        return gpd.GeoDataFrame(columns=["pvm", "tunnettu", "luokka", "toimenpide", "ala", "avain"],
+        return gpd.GeoDataFrame(columns=["pvm", "tunnettu", "luokka", "toimenpide", "ala", "avain", "kunta"],
                                 geometry=[], crs=area.crs)
     code = lambda s: s.map(lambda u: str(u).rsplit("/", 1)[-1] if isinstance(u, str) else None)  # noqa: E731
     known = pd.to_datetime(g["modified_timestamp_utc"], utc=True, errors="coerce")
@@ -116,6 +116,7 @@ def permits(area: config.Area) -> gpd.GeoDataFrame:
         "tila": code(g["status_of_construction_action"]),
         "ala": pd.to_numeric(g["gross_floor_area"], errors="coerce").fillna(0),
         "avain": g["building_key"].astype(str),
+        "kunta": g["municipality_number"].astype(str) if "municipality_number" in g else None,
     }, geometry=g.geometry, crs=g.crs)
     return out.to_crs(area.crs)
 
@@ -173,6 +174,20 @@ def _was_forest(area, pts: gpd.GeoDataFrame, p) -> list[bool | None]:
     return out
 
 
+def _other_municipality(grp, projects) -> str | None:
+    """Toisen kunnan nimi, jos ryhmän kaikki luvat ovat eri kunnassa kuin alueen hankkeet (Heikinlaakso: korkean
+    prioriteetin lupa oli Vantaan puolella pientaloalueella). Tarkastelualue on kaupungeissa usein kuntarajan yli."""
+    if "kunta" not in grp or grp.kunta.isna().all():
+        return None
+    nums = config.kunnat()
+    own = {nums.get(pr.get("kunta")) for pr in projects} - {None}
+    luvat = set(grp.kunta.dropna())
+    if not own or not luvat or luvat & own:
+        return None
+    names = {v: k for k, v in nums.items()}
+    return ", ".join(sorted(names.get(n, n) for n in luvat))
+
+
 def level1b(area, perm, decl, projects, p, asof) -> list[dict]:
     """Taso 1 (lupasignaali): tarkastelualueelle kirjattu rakentamislupa. Kajaanissa luvat (6/2025)
     olivat Ryhdissä viimeistään 9/2025, noin 5 kk ennen maankäyttömuodon muutosta koskevaa
@@ -216,6 +231,9 @@ def level1b(area, perm, decl, projects, p, asof) -> list[dict]:
         ennen = (f" Luvat on myönnetty yli {p.get('l1b_before_project_days', 90)} päivää ennen hankkeen ensimmäistä "
                  f"datakeskusrekisteriin kirjattua päätöstä ({_fmt_d(known_from)}). Ne voivat liittyä muuhun hankkeeseen "
                  f"tai hankkeen varhaiseen vaiheeseen; prioriteetti on seuranta." if before else "")
+        muu_kunta = _other_municipality(grp, projects)
+        kunta_teksti = (f" Luvat ovat eri kunnassa ({muu_kunta}) kuin hanke ({projects[0]['kunta']}), joten ne liittyvät "
+                        "todennäköisesti muuhun rakentamiseen; prioriteetti on seuranta." if muu_kunta else "")
         d0, d1 = _fmt_d(grp.pvm.min()), _fmt_d(grp.pvm.max())
         paivat = f"Päätös {d0}" if d0 == d1 else f"Päätökset {d0}–{d1}"
         out.append({
@@ -224,7 +242,7 @@ def level1b(area, perm, decl, projects, p, asof) -> list[dict]:
             "otsikko": f"Rakentamislupia tarkastelualueella: {len(grp)} kpl, {_fmt_ha(m2)} m² ({hanke})",
             "kuvaus": (f"Rakennetun ympäristön tietojärjestelmään (Ryhti) on kirjattu hankkeen tarkastelualueelle {len(grp)} "
                        f"rakentamislupaa, yhteensä noin {_fmt_ha(m2)} m² kerrosalaa. {paivat}; toimenpiteet: {lajit}.{vaihe} Avoimesta luokituksesta ei näe "
-                       f"rakennusten tarkkaa käyttötarkoitusta, eikä lupa kerro, onko rakentaminen alkanut.{maa}{ennen}"),
+                       f"rakennusten tarkkaa käyttötarkoitusta, eikä lupa kerro, onko rakentaminen alkanut.{maa}{ennen}{kunta_teksti}"),
             "jatkotoimi": ("Lupapäätökset ovat julkisia asiakirjoja: pyydä ne kunnan rakennusvalvonnasta. Selvitä, "
                            "liittyvätkö luvat hankkeeseen ja missä vaiheessa hankkeen YVA-menettely oli lupapäätösten aikaan."),
             "tapahtuma_pvm": str(grp.pvm.min().date()),
@@ -233,8 +251,8 @@ def level1b(area, perm, decl, projects, p, asof) -> list[dict]:
                           + (["hankevyohykkeella"] if in_zone else [])
                           + (["maisemaa_muuttava_toimenpide"] if landscape else [])
                           + (["metsamaalla"] if known and any(known) else []),
-            "prioriteetti": "seuranta" if open_land or before else "korkea",
-            "ennen_hanketta": before,
+            "prioriteetti": "seuranta" if open_land or before or muu_kunta else "korkea",
+            "ennen_hanketta": before, "toinen_kunta": muu_kunta,
             "hanke": projects, "geometria": _wgs(grp.union_all().buffer(25), area.crs),
             "todisteet": [{"lahde": "Ryhti, rakentamisluvat (Syke, CC BY 4.0)", "tunniste": None, "url": RYHTI_URL,
                            "kuvaus": f"päätös {_fmt_d(r.pvm)}, {ACTION.get(r.toimenpide, r.toimenpide)}, "
@@ -247,7 +265,7 @@ def level1b(area, perm, decl, projects, p, asof) -> list[dict]:
                           f"kohdat olivat päätöstä edeltävänä kesänä avointa maata (30 m säteellä ei NDVI ≥ "
                           f"{p['l1b_forest_ndvi']} ja BSI ≤ {p['l1b_forest_bsi']}), tai jos luvat ovat yli "
                           f"{p.get('l1b_before_project_days', 90)} päivää vanhempia kuin hankkeen ensimmäinen päätös "
-                          f"datakeskusrekisterissä. Takautuvassa testissä lupa "
+                          f"datakeskusrekisterissä, tai jos kaikki luvat ovat eri kunnassa kuin hanke (kuntanumero). Takautuvassa testissä lupa "
                           f"oletetaan tunnetuksi Ryhdin muokkausaikaleimasta (myöhäisin mahdollinen)."),
         })
     return out
