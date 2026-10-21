@@ -21,6 +21,8 @@ ei julkaista. Kohdat, joissa on merkintä **[tarkista]**, varmistetaan ennen jul
 - Metsäkeskuksen metsämaski ja latvusmalli ovat WMS-palveluja, ja niiden WCS on tyhjä. Metsämaski
   saadaan myös WFS-vektorina. Maski on **tilannekuva** (päivitetty 10/2025), ja ensimmäinen haettu
   versio säilytetään, koska raivatut alueet katoavat päivitetystä maskista.
+- Metsänkäyttöilmoitusten koodisto (myös elinympäristökentät): Metsäkeskuksen `mki-koodisto-ja-tietokantakuvaus.xlsx`
+  Paikkatietoaineistot-sivulla; elinympäristökoodit kopioitu tiedostoon `config/mki_koodisto.yaml` (2026-10-21).
 - Metsänkäyttöilmoituksen `CUTTINGPURPOSE=5` esiintyy Muhoksen datakeskusalueen ilmoituksissa, mutta myös
   pienissä kohteissa, kuten teissä ja tonteissa. Koodiston merkitys **[tarkista Metsäkeskukselta]**.
 - Ryhdin kaavakokoelmista ei löytynyt Muhoksen kaavoja. Puuttuminen ei todista mitään (PLAN #9).

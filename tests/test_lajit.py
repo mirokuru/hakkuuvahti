@@ -52,3 +52,28 @@ def test_annotate_threatened_only_no_escalation(monkeypatch):
     a = _alert("ensimmaiset_merkit", sq)
     lajit.annotate(_Area, [a], P)
     assert a["korotukset"] == [] and "uhanalaisuus EN" in a["luontoarvot"]["teksti"] and "LsL 78" not in a["luontoarvot"]["teksti"]
+
+
+def test_habitats_named_from_code_list_and_flags():
+    d = gpd.GeoDataFrame({"FORESTUSEDECLARATIONNUMBER": ["a", "b", "c"], "AREA": [0.1, 0.5, 2.0],
+                          "HABITATCODE": [1, 0, 0], "DETAILEDHABITATCODE": [623, None, None],
+                          "OTHERHABITATCODE": [None, 640, None], "HABITATOPERATION": [None, None, None]},
+                         geometry=[box(0, 0, 10, 10)] * 3, crs=3067)
+    h = {x["ilmoitus"]: x for x in lajit.habitats(d)}
+    assert set(h) == {"a", "b"}  # c: ei merkintää
+    assert h["a"]["elinymparisto"] == "Noro" and h["a"]["metsalaki_10"] and h["a"]["vesilaki"]
+    assert h["b"]["luontokohde"] == "Liito-oravan esiintymisalue" and h["b"]["korottava"] and not h["b"]["metsalaki_10"]
+
+
+def test_annotate_habitat_on_alert_area_escalates(monkeypatch):
+    sq = box(400000, 7000000, 401000, 7001000)
+    d = gpd.GeoDataFrame({"FORESTUSEDECLARATIONNUMBER": ["1-2025-5005"], "AREA": [0.1], "HABITATCODE": [0],
+                          "DETAILEDHABITATCODE": [None], "OTHERHABITATCODE": [640], "HABITATOPERATION": [None]},
+                         geometry=[box(400100, 7000100, 400200, 7000200)], crs=3067)
+    monkeypatch.setattr(lajit, "observations", lambda area: None)
+    monkeypatch.setattr(alerts, "declarations_raw", lambda area: d)
+    a = _alert("paperisignaali", sq)
+    lajit.annotate(_Area, [a], P)
+    assert a["korotukset"] == ["luontoarvo"]
+    assert "Liito-oravan esiintymisalue (ilmoitus 1-2025-5005, kuvio 0,1 ha)" in a["luontoarvot"]["teksti"]
+    assert "geometry" not in a["luontoarvot"]["elinymparistot"][0]

@@ -6,8 +6,8 @@ ovat uhanalaisia (CR/EN/VU), havainnot vuodesta 2010 ja sijainnin tarkkuus enint
 sensitiivisten lajien havainnot jäävät tarkkuusrajan vuoksi pois, joten havainnon puuttuminen ei kerro mitään.
 
 Esilaskenta: alerts.run liittää hälytyksiin havainnot, jotka ovat enintään `lajit.distance_m` päässä hälytyksen
-alueesta (ilmoitus tai havaittu muutos), sekä metsänkäyttöilmoitusten kuviot, joilla on elinympäristömerkintä
-(HABITATCODE > 0). Havaintojen koordinaatteja ei viedä sivulle, vain laji, päivä ja etäisyys."""
+alueesta (ilmoitus tai havaittu muutos), sekä metsänkäyttöilmoitusten kuviot, joille on kirjattu metsälain 10 §:n
+erityisen tärkeä elinympäristö tai muu luontokohde (config/mki_koodisto.yaml). Havaintojen koordinaatteja ei viedä sivulle, vain laji, päivä ja etäisyys."""
 from __future__ import annotations
 
 import logging
@@ -143,7 +143,7 @@ def _summary(obs: pd.DataFrame) -> list[dict]:
 
 
 def _text(lajit: list[dict], habitats: list[dict], dist: float) -> str:
-    from .alerts import _fmt_d
+    from .alerts import _fmt_d, _fmt_ha
 
     parts = []
     if lajit:
@@ -158,14 +158,53 @@ def _text(lajit: list[dict], habitats: list[dict], dist: float) -> str:
                          "heikentäminen on kielletty (LsL 78 §) pinta-alasta riippumatta. Havainto ei yksin osoita "
                          "lisääntymis- tai levähdyspaikkaa.")
     if habitats:
-        parts.append(f" Metsänkäyttöilmoituksissa on {len(habitats)} kuviolla elinympäristömerkintä "
-                     f"(ilmoitukset {', '.join(sorted({h['ilmoitus'] for h in habitats}))}).")
+        def kohde(h):
+            nimi = h["elinymparisto"] or h["luontokohde"]
+            lisa = (["metsälain 10 §:n erityisen tärkeä elinympäristö"] if h["metsalaki_10"] else []) + (
+                [f"lisäksi {h['luontokohde'].lower()}"] if h["elinymparisto"] and h["luontokohde"] else [])
+            return f"{nimi} ({'; '.join(lisa + [f'ilmoitus {h['ilmoitus']}, kuvio {_fmt_ha(h['ha'])} ha'])})"
+        parts.append(" Hälytyksen alueen metsänkäyttöilmoituksiin on kirjattu luontokohteita: "
+                     f"{'; '.join(kohde(h) for h in habitats)}. Kirjaus tarkoittaa, että ilmoittaja tai Metsäkeskus on "
+                     "tunnistanut kohteen; se ei kerro, miten kohdetta on käsitelty.")
+        if any(h["vesilaki"] for h in habitats):
+            parts.append(" Luonnontilaisen noron, lähteen tai alle hehtaarin lammen luonnontilan vaarantaminen on "
+                         "kielletty (vesilaki 2 luku 11 §).")
     return "".join(parts)
+
+
+# Tarkenteet, joihin vesilain 2:11 § voi soveltua: lampi, lähde, lähteikkö, noro, tihkupinta
+VESILAKI = {613, 614, 615, 623, 624}
+# Muut luontokohteet, jotka nostavat hälytystä: Natura 2000, liito-oravan esiintymisalue
+KOROTTAVAT = {22, 640}
+
+
+def _code(v) -> int:
+    v = pd.to_numeric(v, errors="coerce")
+    return 0 if pd.isna(v) else int(v)
+
+
+def habitats(decl: gpd.GeoDataFrame) -> list[dict]:
+    """Ilmoituskuviot, joille on kirjattu metsälain 10 §:n erityisen tärkeä elinympäristö (HABITATCODE) tai muu
+    luontokohde (OTHERHABITATCODE). Nimet Metsäkeskuksen koodistosta (config/mki_koodisto.yaml)."""
+    k = config._yaml("mki_koodisto.yaml")
+    out = []
+    for r in decl.itertuples():
+        h, d, o = (_code(getattr(r, c, None)) for c in ("HABITATCODE", "DETAILEDHABITATCODE", "OTHERHABITATCODE"))
+        if not h and not o:
+            continue
+        op = _code(getattr(r, "HABITATOPERATION", None))
+        out.append({"ilmoitus": str(r.FORESTUSEDECLARATIONNUMBER), "ha": float(r.AREA or 0), "geometry": r.geometry,
+                    "elinymparisto": ((d and k["detailedhabitatcode"].get(d)) or k["habitatcode"].get(h)) if h else None,
+                    "metsalaki_10": bool(h), "luontokohde": k["otherhabitatcode"].get(o) if o else None,
+                    "toimenpide": k["habitatoperation"].get(op) if op else None,
+                    "vesilaki": d in VESILAKI or o in VESILAKI, "korottava": o in KOROTTAVAT})
+    return out
 
 
 def annotate(area: config.Area, alerts: list[dict], p: dict) -> list[dict]:
     """Liittää hälytyksiin kentän `luontoarvot` (lajit, elinympäristöt, teksti) ja korotuksen
-    `luontoarvo`, kun lähellä on liitteen IV tai erityisesti suojeltavan lajin havainto. Lupasignaalit ohitetaan:
+    `luontoarvo`, kun lähellä on liitteen IV tai erityisesti suojeltavan lajin havainto tai ilmoitukseen on kirjattu
+    Natura 2000 -alue tai liito-oravan esiintymisalue. Lupasignaalit ohitetaan:
     niiden alue on rakennusten sijainti, ei raivattava metsä."""
     from shapely.geometry import shape
 
@@ -174,8 +213,8 @@ def annotate(area: config.Area, alerts: list[dict], p: dict) -> list[dict]:
     dist = p["distance_m"]
     obs = observations(area)
     decl = declarations_raw(area)
-    hab = decl[pd.to_numeric(decl.get("HABITATCODE"), errors="coerce").fillna(0) > 0] if len(decl) else decl
-    if (obs is None or obs.empty) and hab.empty:
+    hab = habitats(decl)
+    if (obs is None or obs.empty) and not hab:
         return alerts
     for a in alerts:
         if a["tyyppi"] == "lupasignaali" or not a.get("geometria"):
@@ -187,14 +226,13 @@ def annotate(area: config.Area, alerts: list[dict], p: dict) -> list[dict]:
             if len(near):
                 near["etaisyys"] = near.distance(geom)
                 lajit = _summary(near)
-        habitats = [{"ilmoitus": str(r.FORESTUSEDECLARATIONNUMBER), "koodi": int(r.HABITATCODE)}
-                    for r in hab[hab.intersects(geom)].itertuples()] if not hab.empty else []
-        if not lajit and not habitats:
+        kohteet = [{k: v for k, v in h.items() if k != "geometry"} for h in hab if h["geometry"].intersects(geom)]
+        if not lajit and not kohteet:
             continue
         # Teksti erillisenä kenttänä: sivu näyttää lajit rakenteisena listana, kuvaus pysyy hälytyksen omana
-        a["luontoarvot"] = {"lajit": lajit, "elinymparistot": habitats, "etaisyys_m": dist,
-                            "teksti": _text(lajit, habitats, dist).strip()}
-        if any(s["liite_iv"] or s["erityisesti_suojeltava"] for s in lajit):
+        a["luontoarvot"] = {"lajit": lajit, "elinymparistot": kohteet, "etaisyys_m": dist,
+                            "teksti": _text(lajit, kohteet, dist).strip()}
+        if any(s["liite_iv"] or s["erityisesti_suojeltava"] for s in lajit) or any(h["korottava"] for h in kohteet):
             a["korotukset"] = a["korotukset"] + ["luontoarvo"]
         if lajit:
             a["todisteet"] = a["todisteet"] + [{

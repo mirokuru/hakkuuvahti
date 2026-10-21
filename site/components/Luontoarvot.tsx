@@ -1,6 +1,6 @@
 // Luontoarvosignaali (src/hakkuuvahti/lajit.py, PLAN §14): laji.fi-havainnot hälytyksen alueella tai lähellä.
-import { alertAnchor, fmtD, shortLevel } from "@/lib/fmt";
-import type { Alert, Laji } from "@/lib/types";
+import { alertAnchor, fmtD, fmtHa, shortLevel } from "@/lib/fmt";
+import type { Alert, Laji, Luontokohde } from "@/lib/types";
 
 const THREATENED = ["CR", "EN", "VU"];
 const LAJI_FI = "https://laji.fi/";
@@ -10,6 +10,14 @@ export function asema(l: Laji): string {
   if (l.erityisesti_suojeltava) return "erityisesti suojeltava";
   if (l.uhanalaisuus && THREATENED.includes(l.uhanalaisuus)) return `uhanalainen (${l.uhanalaisuus})`;
   return "rauhoitettu tai direktiivilaji";
+}
+
+export const kohdeNimi = (e: Luontokohde) => e.elinymparisto || e.luontokohde || "luontokohde";
+export function kohdeTyyppi(e: Luontokohde): string {
+  const t = [e.metsalaki_10 ? "metsälain 10 §:n erityisen tärkeä elinympäristö" : "muu luontokohde"];
+  if (e.elinymparisto && e.luontokohde) t.push(`lisäksi ${e.luontokohde.toLowerCase()}`);
+  if (e.vesilaki) t.push("vesilaki 2:11 § voi soveltua");
+  return t.join("; ");
 }
 
 /** Sijainnin tarkkuus on enintään 100 m: alle 10 m:n etäisyys luetaan alueelle. */
@@ -31,9 +39,11 @@ export function LuontoarvoList({ a }: { a: Pick<Alert, "luontoarvot"> }) {
             {` – ${asema(l)}, ${etaisyys(l.etaisyys_m)}, ${l.havaintoja} havaintoa, viimeksi ${fmtD(l.viimeisin) || "ei päivää"}`}
           </li>
         ))}
-        {!!la.elinymparistot.length && (
-          <li>{`Elinympäristömerkintä metsänkäyttöilmoituksessa: ${[...new Set(la.elinymparistot.map((e) => e.ilmoitus))].join(", ")}`}</li>
-        )}
+        {la.elinymparistot.map((e, i) => (
+          <li key={`${e.ilmoitus}-${i}`} className={e.korottava ? "strong" : undefined}>
+            <b>{kohdeNimi(e)}</b>{` – ${kohdeTyyppi(e)}, ilmoitus ${e.ilmoitus}, kuvio ${fmtHa(e.ha)} ha`}
+          </li>
+        ))}
       </ul>
     </div>
   );
@@ -61,23 +71,40 @@ export function koonti(alerts: Alert[]): Rivi[] {
     Number(strong(y)) - Number(strong(x)) || Number(y.liite_iv) - Number(x.liite_iv) || x.etaisyys_m - y.etaisyys_m);
 }
 
+type KohdeRivi = Luontokohde & { avain: string; halytykset: Alert[] };
+
+/** Sama ilmoituskuvio voi osua useaan hälytykseen: yksi rivi per ilmoitus, kohde ja ala. */
+function kohdeKoonti(alerts: Alert[]): KohdeRivi[] {
+  const m = new Map<string, KohdeRivi>();
+  for (const a of alerts) {
+    for (const e of a.luontoarvot?.elinymparistot || []) {
+      const avain = `${e.ilmoitus}|${kohdeNimi(e)}|${e.ha}`;
+      const r = m.get(avain);
+      if (r) { if (!r.halytykset.includes(a)) r.halytykset.push(a); } else m.set(avain, { ...e, avain, halytykset: [a] });
+    }
+  }
+  return [...m.values()].sort((x, y) => Number(y.korottava) - Number(x.korottava) || Number(y.metsalaki_10) - Number(x.metsalaki_10));
+}
+
 export function LuontoarvoSection({ alerts }: { alerts: Alert[] }) {
   const rows = koonti(alerts);
-  const habitats = alerts.flatMap((a) => (a.luontoarvot?.elinymparistot || []).map((e) => ({ ...e, a })));
-  if (!rows.length && !habitats.length) return null;
+  const kohteet = kohdeKoonti(alerts);
+  if (!rows.length && !kohteet.length) return null;
   const dist = alerts.find((a) => a.luontoarvot)?.luontoarvot?.etaisyys_m ?? 50;
   const iv = rows.some((r) => r.liite_iv);
   return (
     <section className="col" style={{ maxWidth: "none" }} id="luontoarvot">
       <h2>Luontoarvot</h2>
-      <p className="small" style={{ maxWidth: "46rem" }}>
+      {!!rows.length && <p className="small" style={{ maxWidth: "46rem" }}>
         {`Laji.fi:n julkiset havainnot suojelun kannalta merkittävistä lajeista hälytysten alueella tai enintään ${dist} m:n päässä (vuodesta 2010, sijainnin tarkkuus enintään 100 m). `}
         {iv && "Luontodirektiivin liitteen IV lajien lisääntymis- ja levähdyspaikkojen hävittäminen ja heikentäminen on kielletty (luonnonsuojelulaki 78 §) pinta-alasta riippumatta. "}
         Havainto ei yksin osoita lisääntymis- tai levähdyspaikkaa. Havainnon puuttuminen ei kerro mitään: herkkien lajien sijainnit on karkeistettu, eikä kaikkia selvityksiä ole viety laji.fi:hin.
-      </p>
+      </p>}
+      {!rows.length && <p className="small" style={{ maxWidth: "46rem" }}>Hälytysten alueen metsänkäyttöilmoituksiin kirjatut luontokohteet. Laji.fi:ssä ei ole julkisia havaintoja suojelun kannalta merkittävistä lajeista {dist} m:n etäisyydellä, mikä ei kerro lajien puuttumisesta.</p>}
       <div className="frame">
         {!!rows.length && (
           <div className="scroll">
+            {!!kohteet.length && <h3 className="luonto-h">Lajihavainnot (laji.fi)</h3>}
             <table className="data">
               <thead><tr>{["Laji", "Asema", "Lähin", "Havaintoja", "Viimeisin", "Hälytykset"].map((t) => <th key={t}>{t}</th>)}</tr></thead>
               <tbody>
@@ -97,11 +124,34 @@ export function LuontoarvoSection({ alerts }: { alerts: Alert[] }) {
             </table>
           </div>
         )}
-        {!!habitats.length && (
-          <p className="small">{`Metsänkäyttöilmoituksissa on hälytysten alueella elinympäristömerkintä (ilmoitukset ${[...new Set(habitats.map((h) => h.ilmoitus))].join(", ")}). Merkinnän tarkka merkitys on vielä tulkitsematta.`}</p>
+        {!!kohteet.length && (
+          <div className="scroll">
+            <h3 className="luonto-h">Metsänkäyttöilmoituksiin kirjatut luontokohteet</h3>
+            <table className="data">
+              <thead><tr>{["Kohde", "Merkintä", "Ilmoitus", "Kuvio", "Hälytykset"].map((t) => <th key={t}>{t}</th>)}</tr></thead>
+              <tbody>
+                {kohteet.map((r) => (
+                  <tr key={r.avain}>
+                    <td>{r.korottava ? <b>{kohdeNimi(r)}</b> : kohdeNimi(r)}</td>
+                    <td>{kohdeTyyppi(r)}{r.toimenpide ? `; toimenpide: ${r.toimenpide.toLowerCase()}` : ""}</td>
+                    <td>{r.ilmoitus}</td>
+                    <td className="num">{fmtHa(r.ha)} ha</td>
+                    <td>{r.halytykset.map((a, i) => (
+                      <span key={a.id}>{i > 0 && ", "}<a href={`#${alertAnchor(a.id)}`} title={a.otsikko}>{tunnus(a)}</a></span>
+                    ))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="small">Kirjaus tarkoittaa, että ilmoittaja tai Metsäkeskus on tunnistanut kohteen. Se ei kerro, miten kohdetta on käsitelty: tarkista kuvista, onko kuvio säilynyt.{kohteet.some((r) => r.vesilaki) && " Luonnontilaisen noron, lähteen tai alle hehtaarin lammen luonnontilan vaarantaminen on kielletty (vesilaki 2 luku 11 §)."} Koodisto: Suomen metsäkeskus.</p>
+          </div>
         )}
       </div>
-      <p className="next" style={{ maxWidth: "46rem" }}><b>Jatkotoimi: </b>Pyydä hankkeen YVA-selostuksen tai kaavan luontoselvitys ja kysy ELY-keskukselta tai Lupa- ja valvontavirastolta, onko lajin lisääntymis- tai levähdyspaikka rajattu. Havaintojen lähde: <a href={LAJI_FI} target="_blank" rel="noopener">Lajitietokeskus, laji.fi</a>.</p>
+      <p className="next" style={{ maxWidth: "46rem" }}><b>Jatkotoimi: </b>
+        {!!rows.length && "Pyydä hankkeen YVA-selostuksen tai kaavan luontoselvitys ja kysy ELY-keskukselta tai Lupa- ja valvontavirastolta, onko lajin lisääntymis- tai levähdyspaikka rajattu. "}
+        {!!kohteet.length && "Tarkista ennen–jälkeen-kuvista, onko kirjattu kuvio säilynyt, ja pyydä tarvittaessa Metsäkeskukselta tieto ilmoituksen käsittelystä. "}
+        {!!rows.length && <>Havaintojen lähde: <a href={LAJI_FI} target="_blank" rel="noopener">Lajitietokeskus, laji.fi</a>.</>}
+      </p>
     </section>
   );
 }

@@ -34,9 +34,23 @@ export interface Laji {
   url: string;
 }
 
+/** Metsänkäyttöilmoituksen kuvioon kirjattu luontokohde (Metsäkeskuksen koodisto, config/mki_koodisto.yaml). */
+export interface Luontokohde {
+  ilmoitus: string;
+  ha: number;
+  /** Metsälain 10 §:n erityisen tärkeä elinympäristö (tarkenne, jos annettu) */
+  elinymparisto?: string | null;
+  metsalaki_10: boolean;
+  /** Muu luontokohde, esim. liito-oravan esiintymisalue */
+  luontokohde?: string | null;
+  toimenpide?: string | null;
+  vesilaki: boolean;
+  korottava: boolean;
+}
+
 export interface Luontoarvot {
   lajit: Laji[];
-  elinymparistot: { ilmoitus: string; koodi: number }[];
+  elinymparistot: Luontokohde[];
   etaisyys_m: number;
 }
 

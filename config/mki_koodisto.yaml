@@ -1,0 +1,246 @@
+# Metsäkeskuksen metsänkäyttöilmoitusten (MKI) koodisto: elinympäristökentät.
+# Lähde: Suomen metsäkeskus, mki-koodisto-ja-tietokantakuvaus.xlsx (Paikkatietoaineistot-sivu), haettu 2026-10-21, CC BY 4.0.
+# habitatcode = metsälain 10 §:n erityisen tärkeä elinympäristö kuviolla (0 = ei ole), detailedhabitatcode = sen tarkenne,
+# otherhabitatcode = muu luontokohde kuviolla, habitatoperation = erityisen tärkeään elinympäristöön kohdistuva muu toimenpide.
+# Metsäkeskus uudistaa tietomallia (rajapinnat uusiksi vuoden 2026 loppuun mennessä): tarkista koodit silloin.
+habitatcode:
+  0: Kuviolla ei ole erityisen tärkeää elinympäristöä
+  1: Pienveden lähiympäristö
+  2: Rehevä korpi ym.
+  3: Lehtolaikku
+  4: Kangasmetsäsaareke suolla
+  5: Rotko, kuru
+  6: Kalliojyrkänteen alusmetsä
+  7: Hietikko, kivikko ym.
+otherhabitatcode:
+  10: Harjujensuojelu
+  11: Kallioalueiden suojelu
+  12: Kansallis- ja luonnonpuistojen kehittäminen
+  13: Koskiensuojelu
+  14: Lehtojen suojelu
+  15: Lintuvesien suojelu
+  16: Perinnebiotooppien suojelu
+  17: Pienvesien suojelu
+  18: Rantojen suojelu
+  19: Soiden suojelu
+  20: Uhanalaisten lajien suojelu
+  21: Vanhojen metsien suojelu
+  22: Natura 2000
+  29: Yksityinen suojelu
+  40: Arvokas elinympäristö
+  44: Luonnonsuojelulain luontotyyppi
+  45: Mahdollinen metsälain tärkeä elinympäristö
+  50: Muu arvokas metsä
+  63: Metsän reuna-alue
+  400: Hakamaa
+  420: Keto
+  450: Niitty, lehdesniitty
+  500: Vanha havu- tai sekametsä
+  502: Jalopuumetsä
+  504: Vanha lehtimetsä, kaskimetsä
+  521: Suppa
+  522: Paisterinne
+  530: Jyrkänne
+  531: Raviini
+  532: Rotko, kuru
+  540: Kallio
+  541: Ravinteisten kivilajien kallio
+  542: Kallioalueita
+  545: Louhikko, kivikko
+  551: Hietikko
+  570: Kuiva lehto
+  571: Tuore lehto
+  572: Kostea lehto
+  573: Pähkinäpensaslehto
+  577: Letto
+  578: Rehevä korpi
+  579: Ruohoinen suo
+  592: Kulorefugio
+  600: Metsäsaareke
+  602: Vähäpuustoinen suo
+  613: Lampi
+  614: Lähde
+  615: Lähteikkö
+  617: Kosteikko
+  618: Puro
+  619: Salapuro
+  620: Luhta
+  623: Noro
+  624: Tihkupinta
+  629: Merenranta-alue
+  640: Liito-oravan esiintymisalue
+  799: Tervaleppäkorpi
+  1031: Huomattava havupuu
+  1032: Huomattava lehtipuu
+habitatoperation:
+  1: Yksittäisten kuokkalaikkujen tekeminen
+  2: Istutus tai kylvö
+  3: Puutavaran kuljettaminen
+  4: Puron uoman ylittäminen
+  5: Suunnitelmalliset luonnonhoitotoimet
+  6: Luonnontilan ennallistamistoimet
+  7: Varovaiset poimintaluonteiset hakkuut
+  9: Muu toimenpide
+detailedhabitatcode:
+  0: Kuviolla ei ole metsälain erityisen tärkeää elinympäristöä
+  1: Pienveden lähiympäristö
+  2: Rehevä korpi ja letto
+  3: Rehevä lehtolaikku
+  4: Kangasmetsäsaareke suolla
+  5: Rotko, kuru
+  6: Jyrkänteen alusmetsä
+  7: Vähäpuustoinen kallio, suo, ym.
+  400: Hakamaa
+  410: Jokivarsilaidun
+  420: Keto
+  430: Kulttuuriympäristö
+  440: Laidunmaa
+  450: Niitty
+  460: Nummi
+  470: Peltoheitto
+  480: Piha-alue
+  500: Vanha havu- tai sekametsä
+  501: Erämaametsä
+  502: Jalopuumetsä
+  503: Kolopuita
+  504: Vanha lehtipuumetsä, kaskimetsä
+  509: Luonnonsuojelullisesti arvokas vanha metsä
+  510: Ennallistettava suo
+  511: Ennallistettu suo
+  520: Harju
+  521: Suppa
+  522: Paisterinne
+  530: Jyrkänne
+  531: Raviini
+  532: Rotko, kuru
+  540: Kallio
+  541: Ravinteisten kivilajien kallio
+  542: Kallioalueita
+  543: Kalliojyrkänne
+  544: Lohkare, lohkareita
+  545: Louhikko, kivikko
+  546: Luola
+  547: Muinaisranta
+  548: Pieniä kallioalueita
+  549: Pirunpelto
+  550: Tippukivikallio
+  551: Hietikko
+  552: Kalkkivaikutteisen maaperän metsä/elinympäristö
+  553: Ultraemäksisen maaperän elinympäristö
+  560: Kivinen suo
+  570: Kuiva lehto
+  571: Tuore lehto
+  572: Kostea lehto
+  573: Pähkinäpensaslehto
+  574: Korpi
+  575: Räme
+  576: Neva
+  577: Letto
+  578: Rehevä korpi
+  579: Ruohoinen suo
+  580: Maankohoamisrannikko
+  590: Metsäpaloalue tai sitä vastaava kuloalue
+  591: Aikaisemman puusukupolven puita
+  592: Kulorefugio
+  593: Palokoropuita
+  600: Metsäsaareke
+  601: Pienialainen suo
+  602: Vähäpuustoinen suo
+  610: Pienvesi
+  611: Joki
+  612: Järvi
+  613: Lampi
+  614: Lähde
+  615: Lähteikkö
+  616: Koski
+  618: Puro
+  619: Salapuro
+  620: Luhta
+  621: Umpeen kasvanut pienvesi
+  622: Vesijättöalue
+  623: Noro
+  624: Tihkupinta
+  625: Tulvametsä
+  629: Merenranta-alue
+  630: Vaihettumisvyöhyke
+  631: Reunametsä
+  632: Asutukseen rajoittuva metsä
+  633: Avosuohon rajoittuva metsä
+  634: Pellonvierusmetsä
+  635: Rantametsä
+  636: Tienvarsimetsä
+  700: Hiidenporras-isoalvejuurityyppi
+  701: Hiidenporras-käenkaalityyppi
+  702: Immikkä-lehto-orvokkityyppi
+  703: Kotkansiipityyppi
+  704: Kurjenpolvi-imarretyyppi
+  705: Kurjenpolvi-käenkaali-oravanmarjatyyppi
+  706: Käenkaali-lillukkatyyppi
+  707: Käenkaali-mesiangervotyyppi
+  708: Käenkaali-oravanmarjatyyppi
+  709: Metsäkurjenpolvi-käenkaali-lillukkatyyppi
+  710: Metsäkurjenpolvi-käenkaali-mesiangervotyyppi
+  711: Metsäkurjenpolvi-mesiangervotyyppi
+  712: Metsäkurjenpolvityyppi
+  713: Nuokkuhelmikkätyyppi
+  714: Pohjansinivalvattityyppi
+  715: Puna-ailikkityyppi
+  716: Puolukka-lillukkatyyppi
+  717: Sinivuokko-käenkaalityyppi
+  718: Ukonhattutyyppi
+  720: Kurjenpolvi-käenkaali-mustikkatyyppi
+  721: Kurjenpolvi-mustikkatyyppi
+  722: Käenkaali-mustikkatyyppi
+  723: Talvikkityyppi
+  725: Metsälauha-mustikkatyyppi
+  726: Mustikkatyyppi
+  727: Puolukka-mustikkatyyppi
+  728: Seinäsammal-mustikkatyyppi
+  730: Puolukkatyyppi
+  731: Variksenmarja-mustikkatyyppi
+  732: Variksenmarja-puolukkatyyppi
+  735: Kanervatyyppi
+  736: Mustikka-kanerva-jäkälätyyppi
+  737: Variksenmarja-kanervatyyppi
+  740: Kanervatyyppi
+  750: Kangaskorpi
+  751: Koivulettokorpi
+  752: Lehtokorpi
+  753: Mustikkakorpi
+  754: Pallosarakorpi
+  755: Puolukkakorpi
+  756: Ruohoinen sarakorpi
+  757: Ruohokorpi
+  758: Varsinainen lettokorpi
+  759: Varsinainen sarakorpi
+  760: Isovarpuräme
+  761: Kangasräme
+  762: Keidasräme
+  763: Korpiräme
+  764: Lyhytkorsiräme
+  765: Pallosararäme
+  766: Rahkaräme
+  767: Ruohoinen sararäme
+  768: Tupasvillaräme
+  769: Tupasvillasararäme
+  770: Varsinainen lettoräme
+  771: Varsinainen sararäme
+  780: Lyhytkorsikalvakkaneva
+  781: Lyhytkorsineva
+  782: Rahkaneva
+  783: Rimpiletto
+  784: Ruohoinen rimpineva
+  785: Ruohoinen saraneva
+  786: Varsinainen letto
+  787: Varsinainen rimpineva
+  788: Varsinainen saraneva
+  790: Jäkäläturvekangas
+  791: Mustikkaturvekangas(I)
+  792: Mustikkaturvekangas(II)
+  793: Puolukkaturvekangas(I)
+  794: Puolukkaturvekangas(II)
+  795: Ruohoturvekangas
+  796: Varputurvekangas
+  797: Metsäkortekorpi
+  798: Muurainkorpi
+  799: Tervaleppäkorpi

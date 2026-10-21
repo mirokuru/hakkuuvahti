@@ -101,6 +101,7 @@ details summary { cursor: pointer; font-size: 14px; color: var(--accent); font-w
 .luonto { margin: 8px 0; font-size: 14px; }
 .luonto ul { margin: 4px 0 0; padding-left: 18px; }
 .luonto li.strong a { font-weight: 600; }
+.luonto-h { font-size: 15px; margin: 16px 0 6px; }
 .sci { color: var(--muted); font-size: 13px; }
 .ev { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; }
 .ev li { display: grid; grid-template-columns: minmax(0, 1fr); }

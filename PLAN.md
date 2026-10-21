@@ -711,7 +711,17 @@ Ehdotus, **luontoarvosignaali** (oma tyyppi, ei uusi taso):
 - Esilaskenta `alerts.run`issa (vain nykyhetken ajo, ei takautuva): hälytyksen alueelta tai ≤ 50 m (`lajit.distance_m`)
   havainnot lajeittain kenttään `luontoarvot` (myös valmis teksti) + laji.fi-todisteet; sivulla oma näkymä (kohdesivun osio Luontoarvot, korttien lajilista, etusivun suodatin). Korotus `luontoarvo`, kun lähellä
   on liitteen IV tai erityisesti suojeltava laji. Lupasignaalit ohitetaan. Havaintojen koordinaatteja ei viedä sivulle.
-- `HABITATCODE > 0` -kuviot hälytyksen alueella kirjataan (`elinymparistot`), mutta koodiston merkitys on yhä
-  tulkitsematta (arvot 1–7; 0 on 82 087 kuviolla, > 0 vajaalla 900:lla). Teksti sanoo vain "elinympäristömerkintä".
+- **Elinympäristökoodit tulkittu 2026-10-21** Metsäkeskuksen MKI-koodistosta (`config/mki_koodisto.yaml`):
+  `HABITATCODE` = metsälain 10 §:n erityisen tärkeä elinympäristö (1 pienveden lähiympäristö, 2 rehevä korpi,
+  3 lehtolaikku, 4 kangasmetsäsaareke suolla, 5 rotko/kuru, 6 kalliojyrkänteen alusmetsä, 7 hietikko/kivikko),
+  `DETAILEDHABITATCODE` sen tarkenne (esim. 614 lähde, 618 puro, 623 noro), `OTHERHABITATCODE` muu luontokohde
+  (esim. 22 Natura 2000, 640 liito-oravan esiintymisalue), `HABITATOPERATION` kohteeseen kohdistuva toimenpide.
+  Merkinnät ovat yleensä pieniä erillisiä kuvioita ilmoituksen sisällä. Hälytyksiin liitetään kuviot, joilla on
+  10 §:n elinympäristö tai muu luontokohde; korotus Natura 2000:sta ja liito-oravan esiintymisalueesta, vesilain
+  2:11 §:n maininta lammesta, lähteestä, lähteiköstä, norosta ja tihkupinnasta. Välimuistissa maankäyttömuodon
+  muutoksen ilmoituksissa on 3 liito-oravan esiintymisaluetta (Kangasala) ja 1 Natura 2000 -kuvio (Joroinen), mutta
+  ne eivät osu hälytysten alueelle; 21.10. osuma vain Loviisa 2 (rehevä korpi ja letto, 4,8 ha, taso B).
+- Seuraava askel: onko kirjattu kuvio säilynyt (vahvistettu muutos kuviolla) – vahvin signaali, koska ilmoittaja on
+  itse tunnistanut kohteen.
 - Avoinna: noro- ja lähdekohteet (MML), Metsäkeskuksen habitat-WFS,
   laji.fi-lisenssien kirjaus SOURCES.md:hen (aineistokohtainen, Pyhäjoella CC-BY).
