@@ -55,6 +55,8 @@ export interface Luontokohde {
     muuttunut_ha?: number;
     ensimmainen?: string;
     ennen_ilmoitusta_osuus?: number;
+    puuton_osuus?: number;
+    puuton_pvm?: string;
   };
   vesilaki: boolean;
   korottava: boolean;

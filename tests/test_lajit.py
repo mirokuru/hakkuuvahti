@@ -134,3 +134,18 @@ def test_habitat_alerts_outside_existing_alerts(tmp_path):
     a = got[0]
     assert a["tyyppi"] == "luontokohde" and a["prioriteetti"] == "seuranta" and "lähde" in a["otsikko"]
     assert "avohakkuu" in a["kuvaus"] and a["tapahtuma_pvm"] == "2026-03-01"
+    assert "kuvio_puuton" not in a["korotukset"]  # ei S2-välimuistia -> ei puuttomuusarviota
+
+    # Puuton uusimmassa kuvassa -> merkintä, prioriteetti ei muutu; harvennukselta näyttävä mainitaan
+    for share, puuton in ((0.8, True), (0.05, False)):
+        def fake(area, mask, ref, share=share):
+            t = mask.copy()
+            t[tuple(np.argwhere(mask)[int(share * mask.sum()):].T)] = False
+            return t, pd.Timestamp("2026-10-10")
+        lajit._treeless, orig = fake, lajit._treeless
+        try:
+            a = lajit.habitat_alerts(A, current, d, None, P)[0]
+        finally:
+            lajit._treeless = orig
+        assert a["prioriteetti"] == "seuranta" and ("kuvio_puuton" in a["korotukset"]) == puuton
+        assert "10.10.2026" in a["kuvaus"] and ("harvennus" in a["kuvaus"]) == (not puuton)

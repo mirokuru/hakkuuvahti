@@ -739,6 +739,14 @@ Ehdotus, **luontoarvosignaali** (oma tyyppi, ei uusi taso):
   metsälain 11 §:n poikkeusluvan arvioi Metsäkeskus. Ei takautuvissa ajoissa (aikajana ei näytä näitä).
   21.10.: 35 hälytystä, 7 korkealla (mm. Joroinen 2: Natura 2000 -kuvio maankäyttömuodon muutoksen ilmoituksessa,
   66 % muuttunut; Rovaniemi: 26 ha pienveden lähiympäristöä hankevyöhykkeellä).
-- Jatko: tarkistus ortokuvasta ennen kuin "muuttunut" nostetaan korkeaksi muualla kuin hankevyöhykkeellä.
+- **Puuttomuus kuviolla (2026-10-21, ortokuvatarkistuksen tilalle):** MML:n ortokuvalle ei saa kuvausajankohtaa
+  rajapinnasta, ja ortokuvat päivittyvät 3–10 vuoden välein, joten ne näyttävät yleensä tilanteen ennen vuoden
+  2025 jälkeistä muutosta (ihmisen tarkistus Karttapaikka-linkistä). Automaattinen tarkistus on
+  `pysyvyys.latest_treeless`: muuttuneen tai osittain muuttuneen kuvion metsäpikseleistä puuttomia uusimmassa
+  selkeässä S2-kuvassa (`puuton_osuus`, `puuton_pvm`). Kalibrointi 48 muuttuneella kuviolla: ilmoitettu avohakkuu
+  0,43–0,99 (yksi 0,0 — Kouvola, ilmoitus 2026, ehkä vielä tekemättä), harvennus ja ensiharvennus yleensä 0–0,04;
+  poikkeuksina harvennukset Raumalla, Pornaisissa, Merijärvellä ja Parkanossa (0,40–0,58). Merkintä `kuvio_puuton`
+  (≥ `kuvio_puuton` 0,5), teksti mainitsee harvennuksen mahdollisuuden alle 0,15:n osuudella. Prioriteettia
+  merkintä ei nosta: korkeita olisi tullut 15 lisää (22/35), enimmäkseen avohakkuita kaukana hankkeista.
 - Avoinna: noro- ja lähdekohteet (MML), Metsäkeskuksen habitat-WFS,
   laji.fi-lisenssien kirjaus SOURCES.md:hen (aineistokohtainen, Pyhäjoella CC-BY).

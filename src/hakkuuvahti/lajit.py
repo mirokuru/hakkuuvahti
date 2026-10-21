@@ -254,7 +254,21 @@ def preserved(area: config.Area, kohteet: list[dict], p: dict) -> None:
                 res["ensimmainen"] = str(days.min().date())
                 if h.get("saapui"):
                     res["ennen_ilmoitusta_osuus"] = round(float((days < pd.Timestamp(h["saapui"])).mean()), 2)
+                # Avohakkuu vai harvennus: onko kuvio puuton uusimmassa selkeässä kuvassa (ortokuva on yleensä
+                # muutosta vanhempi, MML päivittää 3–10 vuoden välein)
+                got = _treeless(area, f, (forest > 0) & ~np.isfinite(conf) & ~m)
+                if got is not None:
+                    res.update(puuton_osuus=round(float(got[0].sum() / f.sum()), 2), puuton_pvm=str(got[1].date()))
         h["sailyminen"] = res
+
+
+def _treeless(area, mask, reference):
+    """pysyvyys.latest_treeless tänään, tai None jos alueella ei ole S2-välimuistia."""
+    from . import pysyvyys
+
+    if not (getattr(area, "cache_dir", None) and (area.cache_dir / "s2").exists()):
+        return None
+    return pysyvyys.latest_treeless(area.name, mask, reference, pd.Timestamp.today().normalize())
 
 
 def _preserved_text(h: dict) -> str:
@@ -271,8 +285,21 @@ def _preserved_text(h: dict) -> str:
             t += f"; kuviolle ilmoitettu hakkuutapa: {h['hakkuutapa'].lower()}"
         if s.get("ennen_ilmoitusta_osuus", 0) >= 0.5:
             t += f"; suurin osa muutoksesta vahvistui ennen ilmoituksen saapumista ({_fmt_d(h['saapui'])})"
-        return t.replace("%", " %") + "."
+        return (t + "." + _treeless_text(s)).replace("%", " %")
     return ""
+
+
+def _treeless_text(s: dict) -> str:
+    """Puuttomuus uusimmassa selkeässä S2-kuvassa (lajit.preserved) lauseena, tai tyhjä."""
+    from .alerts import _fmt_d
+
+    if s.get("puuton_osuus") is None:
+        return ""
+    t = (f" Uusimmassa selkeässä Sentinel-2-kuvassa ({_fmt_d(s['puuton_pvm'])}) puuttomia on "
+         f"{s['puuton_osuus']:.0%} kuvion metsäpikseleistä")
+    if s["puuton_osuus"] < 0.15:
+        return t + ", eli puustoa on jäljellä (muutos voi olla harvennus tai muu osittainen hakkuu)."
+    return t + "."
 
 
 def annotate(area: config.Area, alerts: list[dict], p: dict) -> list[dict]:
@@ -358,6 +385,14 @@ def habitat_alerts(area: config.Area, current: list[dict], decl: gpd.GeoDataFram
         kohteet = [{k: v for k, v in h.items() if k != "geometry"} for h in hs]
         tavat = sorted({h["hakkuutapa"].lower() for h in hs if h.get("hakkuutapa")})
         m10 = any(h["metsalaki_10"] for h in hs)
+        # Puuton kuvio = avohakkuu, ei harvennus. Merkintä ei nosta prioriteettia: kaukana hankkeista olevat
+        # avohakkuut veisivät nostot datakeskuskohteilta (21.10.: 15 hälytystä olisi noussut korkeaksi)
+        ss = [h["sailyminen"] for h in hs if h["sailyminen"].get("puuton_osuus") is not None]
+        pu = {"puuton_osuus": round(sum(s["puuton_osuus"] * s["metsaa_px"] for s in ss)
+                                    / sum(s["metsaa_px"] for s in ss), 2),
+              "puuton_pvm": min(s["puuton_pvm"] for s in ss)} if ss else {}
+        puuton = pu.get("puuton_osuus", 0) >= p["kuvio_puuton"]
+        puu_t = _treeless_text(pu).replace("kuvion", "kuvioiden" if len(hs) > 1 else "kuvion").replace("%", " %")
         out.append({
             "id": f"{area.name}:L:{ilmoitus}",
             "alue": area.name, "taso": 0, "tyyppi": "luontokohde",
@@ -367,18 +402,21 @@ def habitat_alerts(area: config.Area, current: list[dict], decl: gpd.GeoDataFram
                        f"Kuviolla on vahvistettu metsänpeitteen muutos noin {_fmt_ha(ha)} ha:n alalla (ensimmäinen "
                        f"vahvistus {_fmt_d(first)})."
                        + (f" Kuviolle ilmoitettu hakkuutapa: {', '.join(tavat)}." if tavat else "")
+                       + puu_t
                        + (" Kuvio on hankevyöhykkeellä." if on_zone else "")
                        + (" Ilmoituksen tarkoitus on maankäyttömuodon muutos." if is_luc else "")
                        + " Muutos ei kerro, onko toimenpide ollut luvallinen: elinympäristön ominaispiirteiden "
                          "säilyttämisen ja mahdollisen poikkeusluvan arvioi Metsäkeskus."),
-            "jatkotoimi": ("Tarkista muutos ortokuvasta tai uusimmasta Sentinel-2-kuvasta. Kysy tarvittaessa "
+            "jatkotoimi": ("Tarkista muutos uusimmasta Sentinel-2-kuvasta; ortokuva näyttää yleensä tilanteen ennen "
+                           "muutosta. Kysy tarvittaessa "
                            "Metsäkeskukselta, onko kohdetta käsitelty ilmoituksen mukaisesti ja onko sille myönnetty "
                            "metsälain 11 §:n mukainen poikkeuslupa."),
             "tapahtuma_pvm": first,
             "pinta_ala_ha": round(ha, 1), "pinta_alan_lahde": "havaittu",
             "korotukset": ["luontokohde_muuttunut"] + (["hankevyohykkeella"] if on_zone else [])
                           + (["maankayttomuodon_muutos"] if is_luc else [])
-                          + (["luontoarvo"] if any(h["korottava"] for h in hs) else []),
+                          + (["luontoarvo"] if any(h["korottava"] for h in hs) else [])
+                          + (["kuvio_puuton"] if puuton else []),
             "prioriteetti": "korkea" if on_zone or is_luc else "seuranta",
             "hanke": [], "geometria": _wgs(geom, area.crs),
             "luontoarvot": {"lajit": [], "elinymparistot": kohteet, "etaisyys_m": p["distance_m"],
@@ -391,8 +429,11 @@ def habitat_alerts(area: config.Area, current: list[dict], decl: gpd.GeoDataFram
             "menetelma": (f"Luontokohde: metsänkäyttöilmoitukseen kirjattu metsälain 10 §:n elinympäristö "
                           f"(HABITATCODE) tai muu luontokohde (OTHERHABITATCODE), joka ei osu muuhun hälytykseen. "
                           f"Vahvistettu muutos vähintään {p['kuvio_muuttunut']:.0%} kuvion metsäpikseleistä "
-                          f"tarkastelualueen sisällä, ensimmäinen vahvistus {_fmt_d(alku)} jälkeen. Tunnistus ei "
-                          f"erota avohakkuuta voimakkaasta harvennuksesta.").replace("%", " %"),
+                          f"tarkastelualueen sisällä, ensimmäinen vahvistus {_fmt_d(alku)} jälkeen. Puuton = NDVI "
+                          f"alle muuttumattoman metsän 10. persentiilin uusimmassa selkeässä kuvassa; merkintä, kun vähintään "
+                          f"{p['kuvio_puuton']:.0%} kuvion metsäpikseleistä on puuttomia (avohakkuu erottuu näin "
+                          f"harvennuksesta). Prioriteetti korkea hankevyöhykkeellä tai maankäyttömuodon muutoksen "
+                          f"ilmoituksessa.").replace("%", " %"),
         })
     return out
 

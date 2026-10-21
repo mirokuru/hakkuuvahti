@@ -29,7 +29,8 @@ export function sailyminen(e: Luontokohde): string {
   if (s.tila === "ei_muutosta") return `ei vahvistettua muutosta${osa}`;
   const pct = Math.round((s.muuttunut_osuus ?? 0) * 100);
   const ennen = (s.ennen_ilmoitusta_osuus ?? 0) >= 0.5 ? ", enimmäkseen ennen ilmoitusta" : "";
-  return `${s.tila === "muuttunut" ? "muuttunut" : "osittain muuttunut"}: ${pct} % metsäpikseleistä${osa}, ensimmäinen vahvistus ${fmtD(s.ensimmainen)}${ennen}`;
+  const puuton = s.puuton_osuus != null ? `; puuton ${Math.round(s.puuton_osuus * 100)} % (${fmtD(s.puuton_pvm)})` : "";
+  return `${s.tila === "muuttunut" ? "muuttunut" : "osittain muuttunut"}: ${pct} % metsäpikseleistä${osa}, ensimmäinen vahvistus ${fmtD(s.ensimmainen)}${ennen}${puuton}`;
 }
 
 /** Sijainnin tarkkuus on enintään 100 m: alle 10 m:n etäisyys luetaan alueelle. */
@@ -157,7 +158,7 @@ export function LuontoarvoSection({ alerts }: { alerts: Alert[] }) {
                 ))}
               </tbody>
             </table>
-            <p className="small">Kirjaus tarkoittaa, että ilmoittaja tai Metsäkeskus on tunnistanut kohteen. Säilyminen: vahvistettu metsänpeitteen muutos (Sentinel-2 ja -1, oma muutostunnistus) kuvion metsäpikseleillä tarkastelujakson aikana. Muuttunut = vähintään puolet, osittain = 15–50 %; pienellä kuviolla osa voi olla naapurikuvion hakkuun reunaa, ja varovainen poimintahakkuu jää usein havaitsematta. Ilmoitettu hakkuutapa kertoo, mitä kuviolle on aiottu.{kohteet.some((r) => r.vesilaki) && " Luonnontilaisen noron, lähteen tai alle hehtaarin lammen luonnontilan vaarantaminen on kielletty (vesilaki 2 luku 11 §)."} Koodisto: Suomen metsäkeskus.</p>
+            <p className="small">Kirjaus tarkoittaa, että ilmoittaja tai Metsäkeskus on tunnistanut kohteen. Säilyminen: vahvistettu metsänpeitteen muutos (Sentinel-2 ja -1, oma muutostunnistus) kuvion metsäpikseleillä tarkastelujakson aikana. Muuttunut = vähintään puolet, osittain = 15–50 %; pienellä kuviolla osa voi olla naapurikuvion hakkuun reunaa, ja varovainen poimintahakkuu jää usein havaitsematta. Puuton = osuus kuvion metsäpikseleistä, joiden NDVI on uusimmassa selkeässä Sentinel-2-kuvassa alle muuttumattoman metsän tavallisen vaihtelun; avohakkuun jälkeen se on yleensä yli puolet, harvennuksen jälkeen lähes nolla. Ilmoitettu hakkuutapa kertoo, mitä kuviolle on aiottu.{kohteet.some((r) => r.vesilaki) && " Luonnontilaisen noron, lähteen tai alle hehtaarin lammen luonnontilan vaarantaminen on kielletty (vesilaki 2 luku 11 §)."} Koodisto: Suomen metsäkeskus.</p>
           </div>
         )}
       </div>

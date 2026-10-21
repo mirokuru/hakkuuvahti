@@ -129,6 +129,7 @@ lajit:
   kuvio_muuttunut: 0.5            # vahvistettua muutosta vähintään tämä osuus metsäpikseleistä -> muuttunut
   kuvio_osittain: 0.15            # ... tai vähintään tämä -> osittain muuttunut (reunat sekoittuvat naapurikuvioihin)
   kuvio_halytys_alkaen: 2025-01-01  # oma hälytys (tyyppi luontokohde) vain, jos muutos vahvistui tämän jälkeen
+  kuvio_puuton: 0.5               # puuttomia uusimmassa selkeässä S2-kuvassa vähintään -> avohakkuu (merkintä kuvio_puuton)
 
 # Havaitut tilanteet (tilanteet.py): havaintojen yhdistelmät, joista pyydetään viranomaisen arvio
 tilanteet:
