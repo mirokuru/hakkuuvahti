@@ -95,6 +95,18 @@ reference:
     # Kiinteistöjaotus (palstat), avoin, ei omistajatietoja eikä päivämääriä (PLAN §12)
     kiinteistot: https://avoin-paikkatieto.maanmittauslaitos.fi/kiinteisto-avoin/simple-features/v3
     palsta_collection: PalstanSijaintitiedot
+    # Maastotietokanta (OGC API Features, CC BY 4.0): lähteet ja kapeat virtavedet (pienvedet.py)
+    maastotiedot: https://avoin-paikkatieto.maanmittauslaitos.fi/maastotiedot/features/v1
+
+  purohelmi:
+    # SYKE, PUROHELMI-hanke: pienten virtavesien ennustettu habitaatin luonnontilaisuusluokka 1–5 (CC BY 4.0)
+    # https://geoportal.ymparisto.fi/meta/julkinen/dokumentit/Purohelmi.pdf
+    url: https://paikkatiedot.ymparisto.fi/geoserver/syke_purohelmi/wfs
+    geometry: geom
+    layers:
+      tarkka: syke_purohelmi:Purohabitaatin_ennustettu_muuttuneisuus
+      keskitarkka: syke_purohelmi:Purohabitaatin_ennustettu_muuttuneisuus_keskitarkka
+      epatarkka: syke_purohelmi:Purohabitaatin_ennustettu_muuttuneisuus_epatarkka
 
   yva:
     url: https://www.ymparisto.fi/fi/osallistu-ja-vaikuta/ymparistovaikutusten-arviointi/yva-hankkeet

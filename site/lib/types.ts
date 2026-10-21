@@ -62,9 +62,25 @@ export interface Luontokohde {
   korottava: boolean;
 }
 
+/** Lähde tai puro hälytyksen lähellä (src/hakkuuvahti/pienvedet.py): MML:n maastotietokanta, SYKE:n Purohelmi. */
+export interface Pienvesi {
+  tyyppi: "lähde" | "puro" | "virtavesi";
+  tunniste: string;
+  lahde: string;
+  etaisyys_m: number;
+  /** Purohelmi: ennustettu habitaatin luonnontilaisuusluokka 1–5 */
+  luokka?: number;
+  luonnontila?: string;
+  tarkkuus?: string;
+  valuma_km2?: number;
+  /** 2–5 m:n virtavesien uomajaksoja */
+  kpl?: number;
+}
+
 export interface Luontoarvot {
   lajit: Laji[];
   elinymparistot: Luontokohde[];
+  pienvedet?: Pienvesi[];
   etaisyys_m: number;
 }
 

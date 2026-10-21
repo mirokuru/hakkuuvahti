@@ -1,6 +1,6 @@
 // Luontoarvosignaali (src/hakkuuvahti/lajit.py, PLAN §14): laji.fi-havainnot hälytyksen alueella tai lähellä.
 import { alertAnchor, fmtD, fmtHa, shortLevel } from "@/lib/fmt";
-import type { Alert, Laji, Luontokohde } from "@/lib/types";
+import type { Alert, Laji, Luontokohde, Pienvesi } from "@/lib/types";
 
 const THREATENED = ["CR", "EN", "VU"];
 const LAJI_FI = "https://laji.fi/";
@@ -38,10 +38,21 @@ export const etaisyys = (m: number) => (m < 10 ? "alueella tai reunalla" : `${m}
 
 const strong = (l: Laji) => l.liite_iv || l.erityisesti_suojeltava;
 
+export const pvNimi = (p: Pienvesi) => (p.tyyppi === "virtavesi" ? "2–5 m:n virtavesi" : p.tyyppi);
+const pvVahva = (p: Pienvesi) => p.tyyppi === "lähde" || ((p.luokka ?? 0) >= 4 && p.tarkkuus !== "epätarkka");
+/** Purohelmi-mallin ennuste tai maastotietokannan kohde. */
+export function pvArvio(p: Pienvesi): string {
+  if (p.tyyppi === "puro") return `ennustettu luonnontila: ${p.luonnontila} (${p.tarkkuus} ennuste, valuma-alue ${p.valuma_km2} km²)`;
+  if (p.tyyppi === "lähde") return "maastotietokannan lähde";
+  return `${p.kpl} uomajaksoa; voi olla puro tai kaivettu valtaoja`;
+}
+const VESILAKI = "Luonnontilaisen noron, lähteen (ei Lapin maakunnassa) ja enintään hehtaarin lammen (ei Lapin maakunnassa) luonnontilan vaarantaminen on kielletty (vesilaki 2 luku 11 §).";
+
 /** Hälytyskortin tiivis lista. */
 export function LuontoarvoList({ a }: { a: Pick<Alert, "luontoarvot"> }) {
   const la = a.luontoarvot;
-  if (!la || (!la.lajit.length && !la.elinymparistot.length)) return null;
+  const pv = la?.pienvedet || [];
+  if (!la || (!la.lajit.length && !la.elinymparistot.length && !pv.length)) return null;
   return (
     <div className="luonto">
       <b>Luontoarvot (alueella tai ≤ {la.etaisyys_m} m):</b>
@@ -56,6 +67,11 @@ export function LuontoarvoList({ a }: { a: Pick<Alert, "luontoarvot"> }) {
           <li key={`${e.ilmoitus}-${i}`} className={e.korottava ? "strong" : undefined}>
             <b>{kohdeNimi(e)}</b>{` – ${kohdeTyyppi(e)}, ilmoitus ${e.ilmoitus}, kuvio ${fmtHa(e.ha)} ha`}
             {e.sailyminen && e.sailyminen.tila !== "ei_arvioitavissa" && `. Kuvio: ${sailyminen(e)}`}
+          </li>
+        ))}
+        {pv.map((p) => (
+          <li key={p.tunniste} className={pvVahva(p) ? "strong" : undefined}>
+            <b>{pvNimi(p)}</b>{` – ${pvArvio(p)}, ${etaisyys(p.etaisyys_m)}`}
           </li>
         ))}
       </ul>
@@ -85,6 +101,23 @@ export function koonti(alerts: Alert[]): Rivi[] {
     Number(strong(y)) - Number(strong(x)) || Number(y.liite_iv) - Number(x.liite_iv) || x.etaisyys_m - y.etaisyys_m);
 }
 
+type PvRivi = Pienvesi & { halytykset: Alert[] };
+
+/** Sama lähde tai uomajakso voi olla usean hälytyksen lähellä: yksi rivi, lyhin etäisyys. */
+function pvKoonti(alerts: Alert[]): PvRivi[] {
+  const m = new Map<string, PvRivi>();
+  for (const a of alerts) {
+    for (const p of a.luontoarvot?.pienvedet || []) {
+      const r = m.get(p.tunniste);
+      if (!r) { m.set(p.tunniste, { ...p, halytykset: [a] }); continue; }
+      r.etaisyys_m = Math.min(r.etaisyys_m, p.etaisyys_m);
+      r.kpl = Math.max(r.kpl ?? 0, p.kpl ?? 0) || undefined;
+      if (!r.halytykset.includes(a)) r.halytykset.push(a);
+    }
+  }
+  return [...m.values()].sort((x, y) => Number(pvVahva(y)) - Number(pvVahva(x)) || (y.luokka ?? 0) - (x.luokka ?? 0) || x.etaisyys_m - y.etaisyys_m);
+}
+
 type KohdeRivi = Luontokohde & { avain: string; halytykset: Alert[] };
 
 /** Sama ilmoituskuvio voi osua useaan hälytykseen: yksi rivi per ilmoitus, kohde ja ala. */
@@ -103,7 +136,8 @@ function kohdeKoonti(alerts: Alert[]): KohdeRivi[] {
 export function LuontoarvoSection({ alerts }: { alerts: Alert[] }) {
   const rows = koonti(alerts);
   const kohteet = kohdeKoonti(alerts);
-  if (!rows.length && !kohteet.length) return null;
+  const pv = pvKoonti(alerts);
+  if (!rows.length && !kohteet.length && !pv.length) return null;
   const dist = alerts.find((a) => a.luontoarvot)?.luontoarvot?.etaisyys_m ?? 50;
   const iv = rows.some((r) => r.liite_iv);
   return (
@@ -114,11 +148,11 @@ export function LuontoarvoSection({ alerts }: { alerts: Alert[] }) {
         {iv && "Luontodirektiivin liitteen IV lajien lisääntymis- ja levähdyspaikkojen hävittäminen ja heikentäminen on kielletty (luonnonsuojelulaki 78 §) pinta-alasta riippumatta. "}
         Havainto ei yksin osoita lisääntymis- tai levähdyspaikkaa. Havainnon puuttuminen ei kerro mitään: herkkien lajien sijainnit on karkeistettu, eikä kaikkia selvityksiä ole viety laji.fi:hin.
       </p>}
-      {!rows.length && <p className="small" style={{ maxWidth: "46rem" }}>Hälytysten alueen metsänkäyttöilmoituksiin kirjatut luontokohteet. Laji.fi:ssä ei ole julkisia havaintoja suojelun kannalta merkittävistä lajeista {dist} m:n etäisyydellä, mikä ei kerro lajien puuttumisesta.</p>}
+      {!rows.length && <p className="small" style={{ maxWidth: "46rem" }}>Hälytysten alueen luontokohteet ja pienvedet. Laji.fi:ssä ei ole julkisia havaintoja suojelun kannalta merkittävistä lajeista {dist} m:n etäisyydellä, mikä ei kerro lajien puuttumisesta.</p>}
       <div className="frame">
         {!!rows.length && (
           <div className="scroll">
-            {!!kohteet.length && <h3 className="luonto-h">Lajihavainnot (laji.fi)</h3>}
+            {!!(kohteet.length || pv.length) && <h3 className="luonto-h">Lajihavainnot (laji.fi)</h3>}
             <table className="data">
               <thead><tr>{["Laji", "Asema", "Lähin", "Havaintoja", "Viimeisin", "Hälytykset"].map((t) => <th key={t}>{t}</th>)}</tr></thead>
               <tbody>
@@ -158,13 +192,36 @@ export function LuontoarvoSection({ alerts }: { alerts: Alert[] }) {
                 ))}
               </tbody>
             </table>
-            <p className="small">Kirjaus tarkoittaa, että ilmoittaja tai Metsäkeskus on tunnistanut kohteen. Säilyminen: vahvistettu metsänpeitteen muutos (Sentinel-2 ja -1, oma muutostunnistus) kuvion metsäpikseleillä tarkastelujakson aikana. Muuttunut = vähintään puolet, osittain = 15–50 %; pienellä kuviolla osa voi olla naapurikuvion hakkuun reunaa, ja varovainen poimintahakkuu jää usein havaitsematta. Puuton = osuus kuvion metsäpikseleistä, joiden NDVI on uusimmassa selkeässä Sentinel-2-kuvassa alle muuttumattoman metsän tavallisen vaihtelun; avohakkuun jälkeen se on yleensä yli puolet, harvennuksen jälkeen lähes nolla. Ilmoitettu hakkuutapa kertoo, mitä kuviolle on aiottu.{kohteet.some((r) => r.vesilaki) && " Luonnontilaisen noron, lähteen tai alle hehtaarin lammen luonnontilan vaarantaminen on kielletty (vesilaki 2 luku 11 §)."} Koodisto: Suomen metsäkeskus.</p>
+            <p className="small">Kirjaus tarkoittaa, että ilmoittaja tai Metsäkeskus on tunnistanut kohteen. Säilyminen: vahvistettu metsänpeitteen muutos (Sentinel-2 ja -1, oma muutostunnistus) kuvion metsäpikseleillä tarkastelujakson aikana. Muuttunut = vähintään puolet, osittain = 15–50 %; pienellä kuviolla osa voi olla naapurikuvion hakkuun reunaa, ja varovainen poimintahakkuu jää usein havaitsematta. Puuton = osuus kuvion metsäpikseleistä, joiden NDVI on uusimmassa selkeässä Sentinel-2-kuvassa alle muuttumattoman metsän tavallisen vaihtelun; avohakkuun jälkeen se on yleensä yli puolet, harvennuksen jälkeen lähes nolla. Ilmoitettu hakkuutapa kertoo, mitä kuviolle on aiottu.{kohteet.some((r) => r.vesilaki) && ` ${VESILAKI}`} Koodisto: Suomen metsäkeskus.</p>
+          </div>
+        )}
+        {!!pv.length && (
+          <div className="scroll">
+            <h3 className="luonto-h">Pienvedet</h3>
+            <table className="data">
+              <thead><tr>{["Kohde", "Arvio", "Lähin", "Aineisto", "Hälytykset"].map((t) => <th key={t}>{t}</th>)}</tr></thead>
+              <tbody>
+                {pv.map((r) => (
+                  <tr key={r.tunniste}>
+                    <td>{pvVahva(r) ? <b>{pvNimi(r)}</b> : pvNimi(r)}</td>
+                    <td>{pvArvio(r)}</td>
+                    <td>{etaisyys(r.etaisyys_m)}</td>
+                    <td>{r.lahde}</td>
+                    <td>{r.halytykset.map((a, i) => (
+                      <span key={a.id}>{i > 0 && ", "}<a href={`#${alertAnchor(a.id)}`} title={a.otsikko}>{tunnus(a)}</a></span>
+                    ))}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            <p className="small">Lähteet ja 2–5 m:n virtavedet: Maanmittauslaitoksen maastotietokanta. Purojen ennustettu luonnontila: SYKE:n PUROHELMI-malli (luokat 1 suojeluarvo vähäinen … 5 täysin luonnontilainen); se on mallin arvio, ei maastotarkistus. Alle 2 m:n uomia ei näytetä, koska kartta-aineisto ei erota luonnonuomaa kaivetusta ojasta, ja norot puuttuvat siitä lähes kokonaan: pienvesien puuttuminen listalta ei kerro, ettei niitä ole. Lähteen, puron ja noron välitön lähiympäristö on metsälain 10 §:n erityisen tärkeä elinympäristö, jos se on luonnontilainen tai sen kaltainen. {VESILAKI}</p>
           </div>
         )}
       </div>
       <p className="next" style={{ maxWidth: "46rem" }}><b>Jatkotoimi: </b>
         {!!rows.length && "Pyydä hankkeen YVA-selostuksen tai kaavan luontoselvitys ja kysy ELY-keskukselta tai Lupa- ja valvontavirastolta, onko lajin lisääntymis- tai levähdyspaikka rajattu. "}
         {!!kohteet.length && "Tarkista ennen–jälkeen-kuvista, onko kirjattu kuvio säilynyt, ja pyydä tarvittaessa Metsäkeskukselta tieto ilmoituksen käsittelystä. "}
+        {pv.some(pvVahva) && "Kysy ELY-keskukselta, onko lähteen tai puron luonnontila arvioitu ja onko hankkeen luontoselvityksessä huomioitu pienvedet. "}
         {!!rows.length && <>Havaintojen lähde: <a href={LAJI_FI} target="_blank" rel="noopener">Lajitietokeskus, laji.fi</a>.</>}
       </p>
     </section>

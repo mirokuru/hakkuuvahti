@@ -748,5 +748,17 @@ Ehdotus, **luontoarvosignaali** (oma tyyppi, ei uusi taso):
   poikkeuksina harvennukset Raumalla, Pornaisissa, Merijärvellä ja Parkanossa (0,40–0,58). Merkintä `kuvio_puuton`
   (≥ `kuvio_puuton` 0,5), teksti mainitsee harvennuksen mahdollisuuden alle 0,15:n osuudella. Prioriteettia
   merkintä ei nosta: korkeita olisi tullut 15 lisää (22/35), enimmäkseen avohakkuita kaukana hankkeista.
-- Avoinna: noro- ja lähdekohteet (MML), Metsäkeskuksen habitat-WFS,
+- **Pienvedet (2026-10-21, `pienvedet.py`):** MML:n maastotietokannan lähteet (36100) ja 2–5 m:n virtavedet (36312)
+  sekä SYKE:n PUROHELMI-mallin purot (ennustettu habitaatin luonnontilaisuusluokka 1–5, tarkka/keskitarkka/epätarkka),
+  haku `fetch_ref`:n mukana ref.gpkg:hen. `lajit.annotate` liittää ≤ 50 m:n päässä olevat kenttään
+  `luontoarvot.pienvedet`; korotus `pienvesi` lähteestä tai luokan 4–5 purosta, jonka ennuste ei ole epätarkka
+  (ei vaikuta prioriteettiin). Kalibrointi 14 alueella (89 kirjattua pienvesikuviota, 50 muuta luontokohdekuviota
+  vertailuna, 10 m puskuri): lähde 10 % / 0 %, Purohelmi 30 % / 2 %, 2–5 m virtavesi 8 % / 2 %, yhdessä 35 % / 2 %.
+  Alle 2 m:n virtavesiä (36311) ei käytetä: mutkainen uoma 62 % / 38 %, eli mutkaisuus ei erota noroa ojasta. Yhdelläkään
+  neljästä kirjatusta norosta ei ollut maastotietokannan viivaa. Purohelmi luokittelee monet kirjatut purot luokkaan 1,
+  joten luokka on vain lisätieto. SYKE:n "Virtavesien (alle 5 m) ennustettu puromaisuus" (oja vai puro, 8,2 Gt)
+  saatavilla vain pyynnöstä; se ratkaisisi norot ja pienet purot. 21.10.: pienvesiä 28 hälytyksessä 263:sta,
+  korotusta ei yhdessäkään (luonnontilaiset ennusteet hälytysten lähellä epätarkkoja). Lähdettä ei ole yhdenkään
+  hälytyksen lähellä.
+- Avoinna: Syken puromaisuusaineiston pyyntö (norot), Metsäkeskuksen habitat-WFS,
   laji.fi-lisenssien kirjaus SOURCES.md:hen (aineistokohtainen, Pyhäjoella CC-BY).

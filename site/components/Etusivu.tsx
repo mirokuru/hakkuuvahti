@@ -33,6 +33,7 @@ const ALL: F = { prio: "all", kind: "all", state: "all", luonto: "all", q: "", u
 const LUONTO: Record<string, (a: CardAlert) => boolean> = {
   suojeltu: (a) => !!a.korotukset?.includes("luontoarvo"),
   mika_tahansa: (a) => !!a.luontoarvot?.lajit.length,
+  pienvesi: (a) => !!a.korotukset?.includes("pienvesi"),
 };
 
 // Selkokieliset lajit tasonumeroiden sijaan; tason tunnus jää pieneksi merkinnäksi
@@ -113,7 +114,7 @@ export function Etusivu({ alerts, kohteet, kattavuus, tilat }: {
             <div className={`lz-filters ${panel ? "open" : ""}`}>
               <Chips label="Prioriteetti" value={f.prio} set={(prio) => setF({ ...f, prio })} opts={[["all", "Kaikki"], ["high", "Korkea"], ["follow", "Seuranta"]]} />
               <Chips label="Laji" value={f.kind} set={(kind) => setF({ ...f, kind })} opts={[["all", "Kaikki"], ...KINDS.map((k) => [k.key, k.label] as [string, string])]} />
-              <Chips label="Luontoarvot" value={f.luonto} set={(luonto) => setF({ ...f, luonto })} opts={[["all", "Kaikki"], ["suojeltu", "Liite IV tai erityisesti suojeltava"], ["mika_tahansa", "Mikä tahansa havainto"]]} />
+              <Chips label="Luontoarvot" value={f.luonto} set={(luonto) => setF({ ...f, luonto })} opts={[["all", "Kaikki"], ["suojeltu", "Liite IV tai erityisesti suojeltava"], ["mika_tahansa", "Mikä tahansa havainto"], ["pienvesi", "Lähde tai luonnontilainen puro"]]} />
               <Chips label="Käsittely" value={f.state} set={(state) => setF({ ...f, state })} opts={[["all", "Kaikki"], ...STATES]} />
               {active > 0 && <button type="button" className="linkbtn" onClick={() => setF({ ...ALL, q: f.q })}>Tyhjennä valinnat</button>}
             </div>

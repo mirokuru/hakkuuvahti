@@ -168,8 +168,8 @@ def _text(lajit: list[dict], habitats: list[dict], dist: float) -> str:
                      "tunnistanut kohteen.")
         parts += [_preserved_text(h) for h in habitats]
         if any(h["vesilaki"] for h in habitats):
-            parts.append(" Luonnontilaisen noron, lähteen tai alle hehtaarin lammen luonnontilan vaarantaminen on "
-                         "kielletty (vesilaki 2 luku 11 §).")
+            parts.append(" Luonnontilaisen noron, lähteen (ei Lapin maakunnassa) ja enintään hehtaarin lammen "
+                         "(ei Lapin maakunnassa) luonnontilan vaarantaminen on kielletty (vesilaki 2 luku 11 §).")
     return "".join(parts)
 
 
@@ -309,13 +309,15 @@ def annotate(area: config.Area, alerts: list[dict], p: dict) -> list[dict]:
     niiden alue on rakennusten sijainti, ei raivattava metsä."""
     from shapely.geometry import shape
 
+    from . import pienvedet
     from .alerts import declarations_raw
 
     dist = p["distance_m"]
     obs = observations(area)
     decl = declarations_raw(area)
     hab = habitats(decl)
-    if (obs is None or obs.empty) and not hab:
+    pv_layers = pienvedet.layers(area)
+    if (obs is None or obs.empty) and not hab and pv_layers is None:
         return alerts
     for a in alerts:
         if a["tyyppi"] == "lupasignaali" or not a.get("geometria"):
@@ -330,11 +332,14 @@ def annotate(area: config.Area, alerts: list[dict], p: dict) -> list[dict]:
         osuvat = [h for h in hab if _overlaps(h["geometry"], geom)]
         preserved(area, [h for h in osuvat if "sailyminen" not in h], p)
         kohteet = [{k: v for k, v in h.items() if k != "geometry"} for h in osuvat]
-        if not lajit and not kohteet:
+        pv = pienvedet.near(pv_layers, geom, dist) if pv_layers else []
+        if not lajit and not kohteet and not pv:
             continue
         # Teksti erillisenä kenttänä: sivu näyttää lajit rakenteisena listana, kuvaus pysyy hälytyksen omana
-        a["luontoarvot"] = {"lajit": lajit, "elinymparistot": kohteet, "etaisyys_m": dist,
-                            "teksti": _text(lajit, kohteet, dist).strip()}
+        a["luontoarvot"] = {"lajit": lajit, "elinymparistot": kohteet, "pienvedet": pv, "etaisyys_m": dist,
+                            "teksti": (_text(lajit, kohteet, dist) + pienvedet.text(pv, dist)).strip()}
+        if pienvedet.notable(pv):
+            a["korotukset"] = a["korotukset"] + ["pienvesi"]
         if any(s["liite_iv"] or s["erityisesti_suojeltava"] for s in lajit) or any(h["korottava"] for h in kohteet):
             a["korotukset"] = a["korotukset"] + ["luontoarvo"]
         # Osittainen muutos voi pienellä kuviolla olla naapurikuvion hakkuun reunaa: vain tekstiin, ei korotusta
@@ -419,7 +424,7 @@ def habitat_alerts(area: config.Area, current: list[dict], decl: gpd.GeoDataFram
                           + (["kuvio_puuton"] if puuton else []),
             "prioriteetti": "korkea" if on_zone or is_luc else "seuranta",
             "hanke": [], "geometria": _wgs(geom, area.crs),
-            "luontoarvot": {"lajit": [], "elinymparistot": kohteet, "etaisyys_m": p["distance_m"],
+            "luontoarvot": {"lajit": [], "elinymparistot": kohteet, "pienvedet": [], "etaisyys_m": p["distance_m"],
                             "teksti": _text([], kohteet, p["distance_m"]).strip()},
             "todisteet": [{"lahde": "Suomen metsäkeskus, metsänkäyttöilmoitukset (CC BY 4.0)", "tunniste": ilmoitus,
                            "url": METSAKESKUS_KARTTA,

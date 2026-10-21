@@ -113,6 +113,10 @@ def run(area_name: str, margin_m: float = 2000) -> None:
     from . import lajit
 
     jobs[lajit.LAYER] = lambda: lajit.fetch(bbox, area.crs)
+    from . import pienvedet
+
+    for lname, fn in pienvedet.FETCH.items():
+        jobs[lname] = lambda fn=fn: fn(bbox, area.crs)
     ry = src["ryhti"]
     from pyproj import Transformer
 
