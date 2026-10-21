@@ -165,7 +165,8 @@ def _text(lajit: list[dict], habitats: list[dict], dist: float) -> str:
             return f"{nimi} ({'; '.join(lisa + [f'ilmoitus {h['ilmoitus']}, kuvio {_fmt_ha(h['ha'])} ha'])})"
         parts.append(" Hälytyksen alueen metsänkäyttöilmoituksiin on kirjattu luontokohteita: "
                      f"{'; '.join(kohde(h) for h in habitats)}. Kirjaus tarkoittaa, että ilmoittaja tai Metsäkeskus on "
-                     "tunnistanut kohteen; se ei kerro, miten kohdetta on käsitelty.")
+                     "tunnistanut kohteen.")
+        parts += [_preserved_text(h) for h in habitats]
         if any(h["vesilaki"] for h in habitats):
             parts.append(" Luonnontilaisen noron, lähteen tai alle hehtaarin lammen luonnontilan vaarantaminen on "
                          "kielletty (vesilaki 2 luku 11 §).")
@@ -193,12 +194,75 @@ def habitats(decl: gpd.GeoDataFrame) -> list[dict]:
         if not h and not o:
             continue
         op = _code(getattr(r, "HABITATOPERATION", None))
+        cut = _code(getattr(r, "CUTTINGREALIZATIONPRACTICE", None))
         out.append({"ilmoitus": str(r.FORESTUSEDECLARATIONNUMBER), "ha": float(r.AREA or 0), "geometry": r.geometry,
+                    "saapui": str(pd.Timestamp(r.DECLARATIONARRIVALDATE).date()) if getattr(r, "DECLARATIONARRIVALDATE", None) else None,
                     "elinymparisto": ((d and k["detailedhabitatcode"].get(d)) or k["habitatcode"].get(h)) if h else None,
                     "metsalaki_10": bool(h), "luontokohde": k["otherhabitatcode"].get(o) if o else None,
                     "toimenpide": k["habitatoperation"].get(op) if op else None,
+                    "hakkuutapa": k["cuttingrealizationpractice"].get(cut) if cut else None,
                     "vesilaki": d in VESILAKI or o in VESILAKI, "korottava": o in KOROTTAVAT})
     return out
+
+
+def preserved(area: config.Area, kohteet: list[dict], p: dict) -> None:
+    """Säilyikö kirjattu kuvio: vahvistettu metsänpeitteen muutos (change.py, koko tarkastelujakso) kuvion
+    metsäpikseleillä. Lisää kuhunkin kohteeseen kentän `sailyminen`. Tulos on varovainen: poimintahakkuu tai
+    harvennus ei välttämättä vahvistu, ja pienen kuvion reunapikselit sekoittuvat naapurikuvioihin."""
+    tif = area.out_dir / "muutos.tif"
+    if not kohteet:
+        return
+    if not tif.exists():
+        for h in kohteet:
+            h["sailyminen"] = {"tila": "ei_arvioitavissa", "syy": "alueen muutosanalyysia ei ole"}
+        return
+    import numpy as np
+    from rasterio import features
+
+    from .change import read_band
+
+    conf, tr = read_band(tif, "vahvistus_pvm")
+    forest, _ = read_band(tif, "metsa")
+    px_ha = config.params()["grid"]["resolution"] ** 2 / 1e4
+    for h in kohteet:
+        m = features.rasterize([(h["geometry"], 1)], out_shape=conf.shape, transform=tr).astype(bool)
+        n, f = int(m.sum()), m & (forest > 0)
+        # Kuvio voi ylittää tarkastelualueen reunan: arvioidaan sisäpuolinen osa ja kerrotaan sen ala
+        res: dict = {"kuviolla_px": n, "metsaa_px": int(f.sum()), "arvioitu_ha": round(n * px_ha, 2)}
+        if n < p["kuvio_min_px"]:
+            res.update(tila="ei_arvioitavissa", syy="kuvio on liian pieni tai tarkastelualueen ulkopuolella")
+        elif f.sum() < p["kuvio_min_metsaa"] * n:
+            res.update(tila="ei_arvioitavissa", syy="kuvio ei ole metsämaskin mukaan metsää (esim. kallio tai avosuo)")
+        else:
+            ch = f & np.isfinite(conf)
+            share = float(ch.sum() / f.sum())
+            res.update(muuttunut_osuus=round(share, 2), muuttunut_ha=round(float(ch.sum() * px_ha), 2),
+                       tila="muuttunut" if share >= p["kuvio_muuttunut"] else
+                            "osittain" if share >= p["kuvio_osittain"] else "ei_muutosta")
+            if ch.any():
+                days = pd.to_datetime(conf[ch].astype(int), unit="D")
+                res["ensimmainen"] = str(days.min().date())
+                if h.get("saapui"):
+                    res["ennen_ilmoitusta_osuus"] = round(float((days < pd.Timestamp(h["saapui"])).mean()), 2)
+        h["sailyminen"] = res
+
+
+def _preserved_text(h: dict) -> str:
+    from .alerts import _fmt_d, _fmt_ha
+
+    s = h.get("sailyminen") or {}
+    if s.get("tila") in ("muuttunut", "osittain"):
+        osa = (f", arvioitu {_fmt_ha(s['arvioitu_ha'])} ha:n osalta {_fmt_ha(h['ha'])} ha:sta"
+               if h["ha"] and s["arvioitu_ha"] < 0.9 * h["ha"] else "")
+        t = (f" Kuviolla {h['ilmoitus']} ({(h['elinymparisto'] or h['luontokohde']).lower()}{osa}) on vahvistettu "
+             f"metsänpeitteen muutos {s['muuttunut_osuus']:.0%}:lla metsäpikseleistä (noin {_fmt_ha(s['muuttunut_ha'])} ha, "
+             f"ensimmäinen vahvistus {_fmt_d(s['ensimmainen'])})")
+        if h.get("hakkuutapa"):
+            t += f"; kuviolle ilmoitettu hakkuutapa: {h['hakkuutapa'].lower()}"
+        if s.get("ennen_ilmoitusta_osuus", 0) >= 0.5:
+            t += f"; suurin osa muutoksesta vahvistui ennen ilmoituksen saapumista ({_fmt_d(h['saapui'])})"
+        return t.replace("%", " %") + "."
+    return ""
 
 
 def annotate(area: config.Area, alerts: list[dict], p: dict) -> list[dict]:
@@ -226,7 +290,9 @@ def annotate(area: config.Area, alerts: list[dict], p: dict) -> list[dict]:
             if len(near):
                 near["etaisyys"] = near.distance(geom)
                 lajit = _summary(near)
-        kohteet = [{k: v for k, v in h.items() if k != "geometry"} for h in hab if h["geometry"].intersects(geom)]
+        osuvat = [h for h in hab if h["geometry"].intersects(geom)]
+        preserved(area, [h for h in osuvat if "sailyminen" not in h], p)
+        kohteet = [{k: v for k, v in h.items() if k != "geometry"} for h in osuvat]
         if not lajit and not kohteet:
             continue
         # Teksti erillisenä kenttänä: sivu näyttää lajit rakenteisena listana, kuvaus pysyy hälytyksen omana
@@ -234,6 +300,9 @@ def annotate(area: config.Area, alerts: list[dict], p: dict) -> list[dict]:
                             "teksti": _text(lajit, kohteet, dist).strip()}
         if any(s["liite_iv"] or s["erityisesti_suojeltava"] for s in lajit) or any(h["korottava"] for h in kohteet):
             a["korotukset"] = a["korotukset"] + ["luontoarvo"]
+        # Osittainen muutos voi pienellä kuviolla olla naapurikuvion hakkuun reunaa: vain tekstiin, ei korotusta
+        if any((h.get("sailyminen") or {}).get("tila") == "muuttunut" for h in kohteet):
+            a["korotukset"] = a["korotukset"] + ["luontokohde_muuttunut"]
         if lajit:
             a["todisteet"] = a["todisteet"] + [{
                 "lahde": "Lajitietokeskus, laji.fi (julkiset havainnot, aineistokohtainen lisenssi)",

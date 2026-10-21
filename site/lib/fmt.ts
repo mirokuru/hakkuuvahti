@@ -20,7 +20,7 @@ const rank = (a: Lvl) => ({ 4: 0, 5: 1, 2: 2, 1: 3 } as Record<number, number>)[
 export const TAG: Record<string, string> = {
   yva_kesken: "YVA kesken rekisterin mukaan", ylittaa_200ha: "yli 200 ha", saattaa_ylittaa_200ha: "voi ylittää 200 ha",
   maankayttomuodon_muutos: "maankäyttömuodon muutos", hankkeen_sijainnilla: "hankkeen sijainnilla",
-  luontoarvo: "suojeltu laji lähellä",
+  luontoarvo: "suojeltu laji lähellä", luontokohde_muuttunut: "luontokohdekuvio muuttunut",
   hankevyohykkeella: "hankevyöhykkeellä", paljas_maa: "paljas maa", pysyva_muutos: "pysyvä muutos",
   metsamaalla: "metsämaalla", maisemaa_muuttava_toimenpide: "maisemaa muuttava toimenpide",
 };

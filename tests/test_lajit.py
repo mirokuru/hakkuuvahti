@@ -10,6 +10,7 @@ P = config.params()["lajit"]
 class _Area:
     name = "testi"
     crs = "EPSG:3067"
+    out_dir = config.ROOT / "out" / "_ei_ole"
 
 
 def _obs(rows):
@@ -77,3 +78,26 @@ def test_annotate_habitat_on_alert_area_escalates(monkeypatch):
     assert a["korotukset"] == ["luontoarvo"]
     assert "Liito-oravan esiintymisalue (ilmoitus 1-2025-5005, kuvio 0,1 ha)" in a["luontoarvot"]["teksti"]
     assert "geometry" not in a["luontoarvot"]["elinymparistot"][0]
+    assert a["luontoarvot"]["elinymparistot"][0]["sailyminen"]["tila"] == "ei_arvioitavissa"
+
+
+def test_preserved_share_and_timing(tmp_path):
+    import numpy as np
+
+    from hakkuuvahti import change
+
+    shape = (20, 20)
+    forest = np.ones(shape, dtype="float32")
+    conf = np.full(shape, np.nan, dtype="float32")
+    conf[:10, :10] = (np.datetime64("2026-06-01") - np.datetime64("1970-01-01")).astype(int)  # 1 ha muuttunut
+    grid = {"x": 400005 + 10 * np.arange(20), "y": 7000195 - 10 * np.arange(20)}  # pikselien keskipisteet
+    change.write_geotiff(tmp_path / "muutos.tif", {"vahvistus_pvm": conf, "metsa": forest}, grid, "EPSG:3067")
+
+    class A(_Area):
+        out_dir = tmp_path
+
+    k = [{"ilmoitus": "x", "ha": 1.0, "saapui": "2026-07-13", "geometry": box(400000, 7000100, 400100, 7000200)},
+         {"ilmoitus": "y", "ha": 1.0, "saapui": "2026-07-13", "geometry": box(400100, 7000000, 400200, 7000100)}]
+    lajit.preserved(A, k, P)
+    assert k[0]["sailyminen"]["tila"] == "muuttunut" and k[0]["sailyminen"]["ennen_ilmoitusta_osuus"] == 1.0
+    assert k[1]["sailyminen"]["tila"] == "ei_muutosta"

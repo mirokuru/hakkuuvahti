@@ -44,6 +44,18 @@ export interface Luontokohde {
   /** Muu luontokohde, esim. liito-oravan esiintymisalue */
   luontokohde?: string | null;
   toimenpide?: string | null;
+  hakkuutapa?: string | null;
+  saapui?: string | null;
+  /** Vahvistettu muutos kuvion metsäpikseleillä (src/hakkuuvahti/lajit.py: preserved) */
+  sailyminen?: {
+    tila: "muuttunut" | "osittain" | "ei_muutosta" | "ei_arvioitavissa";
+    syy?: string;
+    arvioitu_ha?: number;
+    muuttunut_osuus?: number;
+    muuttunut_ha?: number;
+    ensimmainen?: string;
+    ennen_ilmoitusta_osuus?: number;
+  };
   vesilaki: boolean;
   korottava: boolean;
 }

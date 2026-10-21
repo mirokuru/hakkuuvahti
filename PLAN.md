@@ -721,7 +721,17 @@ Ehdotus, **luontoarvosignaali** (oma tyyppi, ei uusi taso):
   2:11 §:n maininta lammesta, lähteestä, lähteiköstä, norosta ja tihkupinnasta. Välimuistissa maankäyttömuodon
   muutoksen ilmoituksissa on 3 liito-oravan esiintymisaluetta (Kangasala) ja 1 Natura 2000 -kuvio (Joroinen), mutta
   ne eivät osu hälytysten alueelle; 21.10. osuma vain Loviisa 2 (rehevä korpi ja letto, 4,8 ha, taso B).
-- Seuraava askel: onko kirjattu kuvio säilynyt (vahvistettu muutos kuviolla) – vahvin signaali, koska ilmoittaja on
-  itse tunnistanut kohteen.
+- **Kuvion säilyminen (2026-10-21, `lajit.preserved`):** vahvistettu muutos (`muutos.tif`, koko tarkastelujakso)
+  kuvion metsäpikseleillä rasterin sisäpuolisesta osasta. Muuttunut ≥ 50 %, osittain ≥ 15 %; ei arvioitavissa, jos
+  alle 10 pikseliä rasterissa tai alle puolet metsämaskissa (kallio, avosuo). Lisäksi ensimmäinen vahvistus, osuus ennen
+  ilmoituksen saapumista ja kuviolle ilmoitettu hakkuutapa (`cuttingrealizationpractice` koodistoon). Korotus
+  `luontokohde_muuttunut` vain tilasta muuttunut (osittainen voi olla naapurikuvion reunaa).
+  Koko aineisto 21.10. (kaikki luontokohdekuviot alueiden sisällä, ei vain hälytyksissä): 163 ei muutosta, 42 muuttunut,
+  23 osittain, 38 ei arvioitavissa. Muuttuneista suurimmalle osalle on ilmoitettu avo- tai harvennushakkuu itse
+  kuviolle, eli muutos vastaa ilmoitusta (10 §:n elinympäristön avohakkuu on silti merkityksellinen tieto); harvennus
+  näkyy muutoksena yllättävän usein (13 muuttunut / 87), joten tunnistus ei erota hakkuutapoja. Hälytyksiin osuu vain
+  Loviisa 2 (osittain, 26 % 1,7 ha:n osalta, muutos enimmäkseen ennen ilmoitusta).
+- Jatko: harkitse luontokohdekuvioiden seurantaa myös hälytysten ulkopuolella (10 §:n kohteen avohakkuu
+  maankäyttömuodon muutoksen ilmoituksessa) ja tarkistus ortokuvasta ennen kuin "muuttunut" nostetaan prioriteettiin.
 - Avoinna: noro- ja lähdekohteet (MML), Metsäkeskuksen habitat-WFS,
   laji.fi-lisenssien kirjaus SOURCES.md:hen (aineistokohtainen, Pyhäjoella CC-BY).

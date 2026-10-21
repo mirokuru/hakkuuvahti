@@ -1,7 +1,8 @@
 # Metsäkeskuksen metsänkäyttöilmoitusten (MKI) koodisto: elinympäristökentät.
 # Lähde: Suomen metsäkeskus, mki-koodisto-ja-tietokantakuvaus.xlsx (Paikkatietoaineistot-sivu), haettu 2026-10-21, CC BY 4.0.
 # habitatcode = metsälain 10 §:n erityisen tärkeä elinympäristö kuviolla (0 = ei ole), detailedhabitatcode = sen tarkenne,
-# otherhabitatcode = muu luontokohde kuviolla, habitatoperation = erityisen tärkeään elinympäristöön kohdistuva muu toimenpide.
+# otherhabitatcode = muu luontokohde kuviolla, habitatoperation = erityisen tärkeään elinympäristöön kohdistuva muu toimenpide,
+# cuttingrealizationpractice = kuviolle ilmoitettu hakkuutapa.
 # Metsäkeskus uudistaa tietomallia (rajapinnat uusiksi vuoden 2026 loppuun mennessä): tarkista koodit silloin.
 habitatcode:
   0: Kuviolla ei ole erityisen tärkeää elinympäristöä
@@ -244,3 +245,29 @@ detailedhabitatcode:
   797: Metsäkortekorpi
   798: Muurainkorpi
   799: Tervaleppäkorpi
+cuttingrealizationpractice:
+  1: Ylispuiden poisto
+  2: Ensiharvennus
+  3: Harvennushakkuu
+  4: Kaistalehakkuu
+  5: Avohakkuu
+  6: Verhopuuhakkuu
+  7: Suojuspuuhakkuu
+  8: Siemenpuuhakkuu
+  9: Erityishakkuu, maankäyttömuodon muutokseen johtava
+  10: Asutukseen hakkuu, paperi-ilmoitus, vanha koodi
+  11: Erityishakkuu, Metsälain 5b §:n mukainen
+  12: Poimintaluonteinen kasvatushakkuu
+  13: Kasvatushakkuu, paperi-ilmoitukset
+  14: Muu hakkuu tai toimenpide
+  15: Ojalinjaksi hakkuu, paperi-ilmoitus, vanha koodi
+  16: Pelloksi hakkuu, paperi-ilmoitus, vanha koodi
+  17: Pienaukkohakkuu
+  18: Tielinjaksi hakkuu, paperi-ilmoitus, vanha koodi
+  19: Uudistamishakkuu, paperi-ilmoitukset
+  20: Myrskytuhoalue, kasvatushakkuu
+  21: Myrskytuhoalue, uudistamishakkuu
+  22: Hyönteistuhoalue, uudistamishakkuu
+  23: Hyönteistuhoalue, kasvatushakkuu
+  24: Muu metsätuhoalue, kasvatushakkuu
+  25: Muu metsätuhoalue, uudistamishakkuu

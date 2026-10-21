@@ -123,6 +123,11 @@ alerts:
 # Luontoarvosignaali (lajit.py, PLAN §14): laji.fi-havainnot ja ilmoitusten elinympäristömerkinnät hälytyksen lähellä
 lajit:
   distance_m: 50                  # havainto enintään näin kaukana hälytyksen alueesta (tarkkuus <= 100 m)
+  # Säilyikö ilmoitukseen kirjattu luontokohdekuvio: vahvistettu muutos (muutos.tif) kuvion metsäpikseleillä
+  kuvio_min_px: 10                # vähintään 0,1 ha kuviosta rasterin sisällä (10 m pikselit)
+  kuvio_min_metsaa: 0.5           # osuus kuvion pikseleistä metsämaskissa (kallio, avosuo: ei arvioitavissa)
+  kuvio_muuttunut: 0.5            # vahvistettua muutosta vähintään tämä osuus metsäpikseleistä -> muuttunut
+  kuvio_osittain: 0.15            # ... tai vähintään tämä -> osittain muuttunut (reunat sekoittuvat naapurikuvioihin)
 
 # Havaitut tilanteet (tilanteet.py): havaintojen yhdistelmät, joista pyydetään viranomaisen arvio
 tilanteet:

@@ -20,6 +20,18 @@ export function kohdeTyyppi(e: Luontokohde): string {
   return t.join("; ");
 }
 
+/** Säilyikö kuvio: vahvistettu metsänpeitteen muutos kuvion metsäpikseleillä. */
+export function sailyminen(e: Luontokohde): string {
+  const s = e.sailyminen;
+  if (!s) return "";
+  if (s.tila === "ei_arvioitavissa") return `ei arvioitavissa: ${s.syy}`;
+  const osa = s.arvioitu_ha != null && e.ha && s.arvioitu_ha < 0.9 * e.ha ? ` (arvioitu ${fmtHa(s.arvioitu_ha)} ha:n osalta)` : "";
+  if (s.tila === "ei_muutosta") return `ei vahvistettua muutosta${osa}`;
+  const pct = Math.round((s.muuttunut_osuus ?? 0) * 100);
+  const ennen = (s.ennen_ilmoitusta_osuus ?? 0) >= 0.5 ? ", enimmäkseen ennen ilmoitusta" : "";
+  return `${s.tila === "muuttunut" ? "muuttunut" : "osittain muuttunut"}: ${pct} % metsäpikseleistä${osa}, ensimmäinen vahvistus ${fmtD(s.ensimmainen)}${ennen}`;
+}
+
 /** Sijainnin tarkkuus on enintään 100 m: alle 10 m:n etäisyys luetaan alueelle. */
 export const etaisyys = (m: number) => (m < 10 ? "alueella tai reunalla" : `${m} m päässä`);
 
@@ -42,6 +54,7 @@ export function LuontoarvoList({ a }: { a: Pick<Alert, "luontoarvot"> }) {
         {la.elinymparistot.map((e, i) => (
           <li key={`${e.ilmoitus}-${i}`} className={e.korottava ? "strong" : undefined}>
             <b>{kohdeNimi(e)}</b>{` – ${kohdeTyyppi(e)}, ilmoitus ${e.ilmoitus}, kuvio ${fmtHa(e.ha)} ha`}
+            {e.sailyminen && e.sailyminen.tila !== "ei_arvioitavissa" && `. Kuvio: ${sailyminen(e)}`}
           </li>
         ))}
       </ul>
@@ -128,14 +141,15 @@ export function LuontoarvoSection({ alerts }: { alerts: Alert[] }) {
           <div className="scroll">
             <h3 className="luonto-h">Metsänkäyttöilmoituksiin kirjatut luontokohteet</h3>
             <table className="data">
-              <thead><tr>{["Kohde", "Merkintä", "Ilmoitus", "Kuvio", "Hälytykset"].map((t) => <th key={t}>{t}</th>)}</tr></thead>
+              <thead><tr>{["Kohde", "Merkintä", "Ilmoitus", "Kuvio", "Säilyminen", "Hälytykset"].map((t) => <th key={t}>{t}</th>)}</tr></thead>
               <tbody>
                 {kohteet.map((r) => (
                   <tr key={r.avain}>
                     <td>{r.korottava ? <b>{kohdeNimi(r)}</b> : kohdeNimi(r)}</td>
-                    <td>{kohdeTyyppi(r)}{r.toimenpide ? `; toimenpide: ${r.toimenpide.toLowerCase()}` : ""}</td>
+                    <td>{kohdeTyyppi(r)}{r.hakkuutapa ? `; ilmoitettu hakkuutapa: ${r.hakkuutapa.toLowerCase()}` : ""}{r.toimenpide ? `; toimenpide: ${r.toimenpide.toLowerCase()}` : ""}</td>
                     <td>{r.ilmoitus}</td>
                     <td className="num">{fmtHa(r.ha)} ha</td>
+                    <td className={r.sailyminen?.tila === "muuttunut" ? "warn" : undefined}>{sailyminen(r)}</td>
                     <td>{r.halytykset.map((a, i) => (
                       <span key={a.id}>{i > 0 && ", "}<a href={`#${alertAnchor(a.id)}`} title={a.otsikko}>{tunnus(a)}</a></span>
                     ))}</td>
@@ -143,7 +157,7 @@ export function LuontoarvoSection({ alerts }: { alerts: Alert[] }) {
                 ))}
               </tbody>
             </table>
-            <p className="small">Kirjaus tarkoittaa, että ilmoittaja tai Metsäkeskus on tunnistanut kohteen. Se ei kerro, miten kohdetta on käsitelty: tarkista kuvista, onko kuvio säilynyt.{kohteet.some((r) => r.vesilaki) && " Luonnontilaisen noron, lähteen tai alle hehtaarin lammen luonnontilan vaarantaminen on kielletty (vesilaki 2 luku 11 §)."} Koodisto: Suomen metsäkeskus.</p>
+            <p className="small">Kirjaus tarkoittaa, että ilmoittaja tai Metsäkeskus on tunnistanut kohteen. Säilyminen: vahvistettu metsänpeitteen muutos (Sentinel-2 ja -1, oma muutostunnistus) kuvion metsäpikseleillä tarkastelujakson aikana. Muuttunut = vähintään puolet, osittain = 15–50 %; pienellä kuviolla osa voi olla naapurikuvion hakkuun reunaa, ja varovainen poimintahakkuu jää usein havaitsematta. Ilmoitettu hakkuutapa kertoo, mitä kuviolle on aiottu.{kohteet.some((r) => r.vesilaki) && " Luonnontilaisen noron, lähteen tai alle hehtaarin lammen luonnontilan vaarantaminen on kielletty (vesilaki 2 luku 11 §)."} Koodisto: Suomen metsäkeskus.</p>
           </div>
         )}
       </div>
