@@ -709,9 +709,9 @@ Ehdotus, **luontoarvosignaali** (oma tyyppi, ei uusi taso):
 - Tarkistettu: Pyhäjoen liitteen IV havainnot (LajiGIS-seurantakohteet) ovat julkisessa rajapinnassa
   `secureLevel: NONE`, tarkkuus 1 m. Karkeistetut (sensitiiviset) havainnot putoavat tarkkuusrajaan.
 - Esilaskenta `alerts.run`issa (vain nykyhetken ajo, ei takautuva): hälytyksen alueelta tai ≤ 50 m (`lajit.distance_m`)
-  havainnot lajeittain kenttään `luontoarvot` + teksti kuvaukseen + laji.fi-todisteet. Korotus `luontoarvo`, kun lähellä
+  havainnot lajeittain kenttään `luontoarvot` (myös valmis teksti) + laji.fi-todisteet; sivulla oma näkymä (kohdesivun osio Luontoarvot, korttien lajilista, etusivun suodatin). Korotus `luontoarvo`, kun lähellä
   on liitteen IV tai erityisesti suojeltava laji. Lupasignaalit ohitetaan. Havaintojen koordinaatteja ei viedä sivulle.
 - `HABITATCODE > 0` -kuviot hälytyksen alueella kirjataan (`elinymparistot`), mutta koodiston merkitys on yhä
   tulkitsematta (arvot 1–7; 0 on 82 087 kuviolla, > 0 vajaalla 900:lla). Teksti sanoo vain "elinympäristömerkintä".
-- Avoinna: noro- ja lähdekohteet (MML), Metsäkeskuksen habitat-WFS, sivun oma näkymä `luontoarvot`-kentälle,
+- Avoinna: noro- ja lähdekohteet (MML), Metsäkeskuksen habitat-WFS,
   laji.fi-lisenssien kirjaus SOURCES.md:hen (aineistokohtainen, Pyhäjoella CC-BY).

@@ -2,6 +2,7 @@ import Link from "next/link";
 import { alertAnchor, areaText, fmtD, hanke, isHigh, karttapaikka, levelName, sitePath, TAG } from "@/lib/fmt";
 import type { Tila } from "@/lib/tilat-yhteiset";
 import type { CardAlert } from "@/lib/types";
+import { LuontoarvoList } from "./Luontoarvot";
 import { Palaute } from "./Palaute";
 import { StatusBox } from "./StatusBox";
 import { Thumb } from "./Thumb";
@@ -32,6 +33,7 @@ export function AlertCard({ a, inSite, tila }: { a: CardAlert; inSite: boolean; 
           <div className="chips">{a.korotukset.map((k) => <span key={k} className="chip">{TAG[k] || k.replaceAll("_", " ")}</span>)}</div>
         )}
         <p className="a-text">{a.kuvaus}</p>
+        <LuontoarvoList a={a} />
         <p className="next"><b>Jatkotoimi: </b>{a.jatkotoimi}</p>
         <div className="links">
           {!inSite && <Link href={sitePath(a.alue)}>Avaa kohde</Link>}

@@ -7,6 +7,7 @@ import { alertAnchor, areaText, fmtD, fmtHa, hanke, isHigh, karttapaikka, sitePa
 import { STATES, stateLabel, type Tilat } from "@/lib/tilat-yhteiset";
 import type { CardAlert, Kattavuus, KohdeLyhyt } from "@/lib/types";
 import { areasOf, Coverage, FinlandMap } from "./Kartta";
+import { LuontoarvoList } from "./Luontoarvot";
 import { Palaute } from "./Palaute";
 import { StatusBox } from "./StatusBox";
 import { Thumb } from "./Thumb";
@@ -27,8 +28,12 @@ function yvaLabel(k?: KohdeLyhyt): string | null {
 }
 
 type Mode = "halytykset" | "kohteet";
-type F = { prio: string; kind: string; state: string; q: string; uudet: boolean };
-const ALL: F = { prio: "all", kind: "all", state: "all", q: "", uudet: false };
+type F = { prio: string; kind: string; state: string; luonto: string; q: string; uudet: boolean };
+const ALL: F = { prio: "all", kind: "all", state: "all", luonto: "all", q: "", uudet: false };
+const LUONTO: Record<string, (a: CardAlert) => boolean> = {
+  suojeltu: (a) => !!a.korotukset?.includes("luontoarvo"),
+  mika_tahansa: (a) => !!a.luontoarvot?.lajit.length,
+};
 
 // Selkokieliset lajit tasonumeroiden sijaan; tason tunnus jää pieneksi merkinnäksi
 const KINDS: { key: string; label: string; code: string; test: (a: CardAlert) => boolean }[] = [
@@ -74,10 +79,11 @@ export function Etusivu({ alerts, kohteet, kattavuus, tilat }: {
       (f.prio === "all" || (f.prio === "high") === isHigh(a)) &&
       (!kind || kind.test(a)) &&
       (f.state === "all" || (tilat[a.id]?.tila || "uusi") === f.state) &&
+      (f.luonto === "all" || LUONTO[f.luonto](a)) &&
       (!f.uudet || isNew(a, latest)) &&
       (!q || [a.alue, a.otsikko, hanke(a)?.nimi, hanke(a)?.kunta].filter(Boolean).join(" ").toLowerCase().includes(q))));
   }, [alerts, f, tilat, latest]);
-  const active = [f.prio, f.kind, f.state].filter((v) => v !== "all").length + Number(f.uudet);
+  const active = [f.prio, f.kind, f.state, f.luonto].filter((v) => v !== "all").length + Number(f.uudet);
 
   return (
     <div className="lz">
@@ -106,6 +112,7 @@ export function Etusivu({ alerts, kohteet, kattavuus, tilat }: {
             <div className={`lz-filters ${panel ? "open" : ""}`}>
               <Chips label="Prioriteetti" value={f.prio} set={(prio) => setF({ ...f, prio })} opts={[["all", "Kaikki"], ["high", "Korkea"], ["follow", "Seuranta"]]} />
               <Chips label="Laji" value={f.kind} set={(kind) => setF({ ...f, kind })} opts={[["all", "Kaikki"], ...KINDS.map((k) => [k.key, k.label] as [string, string])]} />
+              <Chips label="Luontoarvot" value={f.luonto} set={(luonto) => setF({ ...f, luonto })} opts={[["all", "Kaikki"], ["suojeltu", "Liite IV tai erityisesti suojeltava"], ["mika_tahansa", "Mikä tahansa havainto"]]} />
               <Chips label="Käsittely" value={f.state} set={(state) => setF({ ...f, state })} opts={[["all", "Kaikki"], ...STATES]} />
               {active > 0 && <button type="button" className="linkbtn" onClick={() => setF({ ...ALL, q: f.q })}>Tyhjennä valinnat</button>}
             </div>
@@ -209,6 +216,7 @@ function Detail({ a, tila }: { a: CardAlert; tila?: Tilat[string] }) {
         <dl className="lz-facts">{facts.filter(([, v]) => v).map(([k, v]) => <div key={k}><dt>{k}</dt><dd>{v}</dd></div>)}</dl>
         {!!a.korotukset?.length && <div className="chips">{a.korotukset.map((k) => <span key={k} className="chip">{TAG[k] || k.replaceAll("_", " ")}</span>)}</div>}
         <p>{main}</p>
+        <LuontoarvoList a={a} />
         <p className="next"><b>Jatkotoimi: </b>{a.jatkotoimi}</p>
         {bg && <details className="lz-bg"><summary>Taustaa ja tulkinta</summary><p>{bg}</p></details>}
         <details className="lz-bg">

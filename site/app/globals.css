@@ -98,6 +98,10 @@ button.chip { cursor: pointer; }
 .next b { font-weight: 600; }
 details { border-top: 1px solid var(--line); padding-top: 8px; }
 details summary { cursor: pointer; font-size: 14px; color: var(--accent); font-weight: 600; }
+.luonto { margin: 8px 0; font-size: 14px; }
+.luonto ul { margin: 4px 0 0; padding-left: 18px; }
+.luonto li.strong a { font-weight: 600; }
+.sci { color: var(--muted); font-size: 13px; }
 .ev { margin: 8px 0 0; padding: 0; list-style: none; display: grid; gap: 4px; font-size: 14px; }
 .ev li { display: grid; grid-template-columns: minmax(0, 1fr); }
 .ev .src { color: var(--muted); font-size: 13px; }

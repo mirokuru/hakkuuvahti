@@ -40,7 +40,8 @@ def test_annotate_nearby_annex_iv_escalates_and_far_or_permit_ignored(monkeypatc
     names = [s["laji"] for s in a["luontoarvot"]["lajit"]]
     assert names == ["viitasammakko", "hömötiainen"]
     assert a["korotukset"] == ["luontoarvo"]
-    assert "LsL 78 §" in a["kuvaus"] and "12.5.2025" in a["kuvaus"]
+    assert "LsL 78 §" in a["luontoarvot"]["teksti"] and "12.5.2025" in a["luontoarvot"]["teksti"]
+    assert a["kuvaus"] == ""
     assert "luontoarvot" not in permit
 
 
@@ -50,4 +51,4 @@ def test_annotate_threatened_only_no_escalation(monkeypatch):
     monkeypatch.setattr(alerts, "declarations_raw", lambda area: gpd.GeoDataFrame(geometry=[], crs=3067))
     a = _alert("ensimmaiset_merkit", sq)
     lajit.annotate(_Area, [a], P)
-    assert a["korotukset"] == [] and "uhanalaisuus EN" in a["kuvaus"] and "LsL 78" not in a["kuvaus"]
+    assert a["korotukset"] == [] and "uhanalaisuus EN" in a["luontoarvot"]["teksti"] and "LsL 78" not in a["luontoarvot"]["teksti"]

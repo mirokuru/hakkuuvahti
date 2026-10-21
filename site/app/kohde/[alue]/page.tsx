@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { AlertCard } from "@/components/AlertCard";
+import { LuontoarvoSection } from "@/components/Luontoarvot";
 import { Palaute } from "@/components/Palaute";
 import { Chart } from "@/components/Chart";
 import { Situation } from "@/components/Situation";
@@ -79,6 +80,8 @@ export default async function SitePage({ params }: PageProps<"/kohde/[alue]">) {
         <KeyFigures k={k} alerts={alerts} />
 
         {!!k.yva?.length && <YvaSection yva={k.yva} />}
+
+        <LuontoarvoSection alerts={alerts} />
 
         {(k.keskeytykset || []).map((o) => <StopSection key={o.pvm} o={o} imgs={imgs} />)}
 

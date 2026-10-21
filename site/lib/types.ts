@@ -20,6 +20,26 @@ export interface Todiste {
   tunniste?: string;
 }
 
+/** Laji.fi-havainnot hälytyksen lähellä lajeittain (src/hakkuuvahti/lajit.py). */
+export interface Laji {
+  laji: string;
+  tieteellinen?: string;
+  taksoni: string;
+  havaintoja: number;
+  viimeisin?: string | null;
+  etaisyys_m: number;
+  liite_iv: boolean;
+  erityisesti_suojeltava: boolean;
+  uhanalaisuus?: string | null;
+  url: string;
+}
+
+export interface Luontoarvot {
+  lajit: Laji[];
+  elinymparistot: { ilmoitus: string; koodi: number }[];
+  etaisyys_m: number;
+}
+
 export interface Alert {
   id: string;
   alue: string;
@@ -37,6 +57,7 @@ export interface Alert {
   hanke?: Hanke[];
   geometria?: Geometry;
   todisteet?: Todiste[];
+  luontoarvot?: Luontoarvot;
   menetelma?: string;
   tyokalu_nki_ensin?: string | null;
   keskipiste_km?: [number, number];

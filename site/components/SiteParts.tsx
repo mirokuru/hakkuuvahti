@@ -17,6 +17,8 @@ export function KeyFigures({ k, alerts }: { k: Kohde; alerts: Alert[] }) {
   if (l4i) keys.push([`${fmtHa(l4i.pinta_ala_ha)} ha`, "maankäyttömuodon muutosta ilmoitettu yhtenäiselle alueelle (24 kk)"]);
   if (l4h) keys.push([(areaText(l4h) || "").replace(" havaittu", ""), "havaittua muutosta ilmoitusalueilla (alaraja–yläraja)"]);
   else if (last != null) keys.push([`${fmtHa(last)} ha`, "vahvistettua muutosta hankevyöhykkeellä vuodesta 2025"]);
+  const lajit = new Set(alerts.flatMap((a) => (a.luontoarvot?.lajit || []).filter((l) => l.liite_iv || l.erityisesti_suojeltava).map((l) => l.laji)));
+  if (lajit.size) keys.push([`${lajit.size} ${lajit.size === 1 ? "laji" : "lajia"}`, `liitteen IV tai erityisesti suojeltavia lajeja havaittu hälytysten alueella tai lähellä (${[...lajit].join(", ")})`]);
   if (permits.length) keys.push([`${permits.reduce((s, a) => s + (a.todisteet || []).length, 0)} lupaa`, "rakentamislupia tarkastelualueella (Ryhti)"]);
   return (
     <section className="keys" aria-label="Avainluvut">

@@ -164,7 +164,7 @@ def _text(lajit: list[dict], habitats: list[dict], dist: float) -> str:
 
 
 def annotate(area: config.Area, alerts: list[dict], p: dict) -> list[dict]:
-    """Liittää hälytyksiin kentän `luontoarvot` (lajit, elinympäristöt), lisää kuvaukseen tekstin ja korotuksen
+    """Liittää hälytyksiin kentän `luontoarvot` (lajit, elinympäristöt, teksti) ja korotuksen
     `luontoarvo`, kun lähellä on liitteen IV tai erityisesti suojeltavan lajin havainto. Lupasignaalit ohitetaan:
     niiden alue on rakennusten sijainti, ei raivattava metsä."""
     from shapely.geometry import shape
@@ -191,8 +191,9 @@ def annotate(area: config.Area, alerts: list[dict], p: dict) -> list[dict]:
                     for r in hab[hab.intersects(geom)].itertuples()] if not hab.empty else []
         if not lajit and not habitats:
             continue
-        a["luontoarvot"] = {"lajit": lajit, "elinymparistot": habitats, "etaisyys_m": dist}
-        a["kuvaus"] += _text(lajit, habitats, dist)
+        # Teksti erillisenä kenttänä: sivu näyttää lajit rakenteisena listana, kuvaus pysyy hälytyksen omana
+        a["luontoarvot"] = {"lajit": lajit, "elinymparistot": habitats, "etaisyys_m": dist,
+                            "teksti": _text(lajit, habitats, dist).strip()}
         if any(s["liite_iv"] or s["erityisesti_suojeltava"] for s in lajit):
             a["korotukset"] = a["korotukset"] + ["luontoarvo"]
         if lajit:
