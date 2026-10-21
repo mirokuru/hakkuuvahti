@@ -620,3 +620,82 @@ signaali yhdistetään muuhun tietoon (yhtiön toimiala, kunnan kaavoitusaloite)
    - taso 3 (A) hälytykseksi
    - kiinteistöjaotuksen tilannekuvat (§12)
    - Planetary Computerin vertailu hiljaisella verkolla
+
+## 14. Pyhäjoki (Yle 10/2026) ja hankkeen pilkkominen (2026-10-21)
+
+**Uutinen** (yle.fi/a/74-20252167): Pyhäjoen kunta hakkasi talvella 2024–2025 noin 100 ha Hypercon datakeskusalueelta.
+YVA alkoi vasta 7/2025, ja hankealue oli siinä 240 ha. Kunnan mukaan hakkuut "jäivät selvästi alle 200 ha:n rajan".
+Juttu ei puhu suoraan pilkkomisesta, mutta asetelma on juuri se: osa hankealueesta raivataan ennen YVA:a, ja
+jokainen osa yksinään jää kynnyksen alle.
+
+**Mitä työkalu näkee (alue `pyhajoki`):**
+
+| Ilmoitus | Saapui | ha | Laji |
+|---|---|---|---|
+| 1-2024-110973 | 11.10.2024 | 62 | maankäyttömuodon muutos (5/9) |
+| 1-2024-141469 | 3.12.2024 | 59 | maankäyttömuodon muutos |
+| 1-2026-61890, -63001, -76094, -81940 | 29.5.–13.8.2026 | 44 + 19 + 16 + 6,5 | maankäyttömuodon muutos |
+
+- Saman 400 m:n ryhmän ilmoitettu ala (yhdiste, tarkastelualueen ilmoitukset) oli 13.8.–10.10.2026 199,9 ha.
+- **Puute 1: liukuva 24 kk:n ikkuna "unohtaa" pilkotut osat.** Taso 4 olisi 13.8.2026 sanonut "Lähestyy 200 ha:n
+  YVA-kynnyksen: 199,9 ha ilmoitettu". 11.10.2026 ilmoitus 1-2024-110973 putosi ikkunasta, ja ryhmä laski 140 ha:iin,
+  joten nyt ilmoitetusta ei hälytetä lainkaan. Työkalu näki alueen ensimmäisen kerran 18.10., joten hälytystä ei
+  koskaan syntynyt. Havaittu ala oli 85–221 ha ("saattaa ylittää").
+- Takautuvasti 12/2024 työkalu olisi antanut kaksi tason 1 hälytystä (62 ja 59 ha), mutta ei tasoa 4 (124 ha < 150).
+  Kunnan "alle 200 ha" pitää paikkansa yksittäisenä toimena; pilkkominen näkyy vasta, kun summaan otetaan koko hanke.
+
+**Ehdotukset (pilkkominen):**
+1. **Hankekohtainen kertymä liukuvan ikkunan tilalle.** Kun alueella on rekisterin hanke, lasketaan kaikki
+   hankevyöhykkeen maankäyttömuodon muutokset hankkeen ensimmäisestä tunnetusta päivästä (tai 5 vuoden ajalta) eikä vain 24 kk.
+   24 kk jää hankkeettomille alueille.
+2. **Hälytys ei saa kadota.** Kerran ylitetty taso 4 pysyy listalla (tila "historiallinen"), vaikka ikkuna siirtyy.
+3. **Ryhmittely hankkeen mukaan.** Hankevyöhykkeen sisällä osat kuuluvat samaan hankkeeseen, vaikka väli olisi > 400 m.
+   Erittely kertoo osien määrän, aikavälin ja osuuden ennen ja jälkeen YVA:n alkua.
+4. **Uusi korotus `pilkottu`:** ≥ 2 ilmoitusta, jotka ovat erikseen < 200 ha mutta yhdessä ≥ 150/200 ha, ja ainakin
+   osa on tehty ennen YVA:n alkua tai perusteltua päätelmää. Teksti neutraalisti: "osat ovat yksin kynnyksen alle,
+   yhdessä yli; yhtenäisyyden arvioi viranomainen". Taustaksi YVA-laki 3 § 2 mom. (harkinnanvarainen YVA pienemmillekin)
+   ja EU-oikeuden periaate, ettei hanketta saa pilkkoa YVA:n kiertämiseksi.
+5. **Hankealueen koko vs. jo raivattu.** Jos hankealueen pinta-ala tiedetään (YVA-ohjelma, kaava, rekisteri), kerrotaan
+   "raivattu tai ilmoitettu X ha / hankealue Y ha". Pyhäjoella 124 ha / 240 ha jo 12/2024.
+6. Huomio: osa vuoden 2026 ilmoituksista on tehty YVA:n päätelmän (17.6.2026) jälkeen, jolloin tilanne on eri.
+   YVA-tila on jo kortissa; erittelyssä näytetään, kuinka paljon pinta-alasta on ennen ja jälkeen menettelyn.
+
+**Arvokkaat kohteet pinta-alasta riippumatta:**
+Nämä suojat eivät riipu 200 ha:n kynnyksestä:
+- LsL 78 § (luontodirektiivin liitteen IV(a) lajit, esim. liito-orava, viitasammakko, lepakot, saukko): lisääntymis- ja levähdyspaikan hävittäminen ja heikentäminen on kielletty.
+- Vesilaki 2:11 (luonnontilaiset norot, alle 1 ha:n lähteet, pienet lammet): vaarantava muuttaminen on kielletty.
+- Metsälaki 10 §: erityisen tärkeät elinympäristöt metsänkäsittelyssä.
+- LsL 64–65 §: suojellut ja uhanalaiset luontotyypit, rajauspäätöksellä.
+
+Kokeillut lähteet (21.10.2026, Pyhäjoki):
+- **Laji.fi, VIRVA-rajaus** Luontokartoittajan välityspalvelimen kautta: tarkastelualueelta 137 havaintoa. Hankevyöhykkeellä on
+  liitteen IV lajeja: viitasammakko 12.5.2025 (3 havaintoa maankäyttömuodon muutosten ilmoitusalueilla), pohjanlepakko
+  2024–2025 (1 ilmoitusalueella), saukko. Lisäksi EN/VU-lintuja ja mehiläishaukka 2018 ilmoitusalueella. Liito-oravaa ei löytynyt.
+  Moni havainto on vuodelta 2025, eli luultavasti YVA-selvityksistä.
+- **Metsäkeskuksen habitat-WFS** (`avoin.metsakeskus.fi/rajapinnat/v1/habitat/ows`, `v1:habitat`) palauttaa
+  bboxista 18 kuviota. Kentät `SPECIALFEATURECODE` ja `CUTTINGRESTRICTION` on vielä tulkittava (Luontokartoittajan
+  `ELINYMPARISTOT_REFERENCE.md`).
+- Metsänkäyttöilmoituksissa on jo kenttä `HABITATCODE`. Pyhäjoella se on 0 kaikissa ilmoituksissa. Halpa signaali, koska data on jo välimuistissa.
+
+Ehdotus, **luontoarvosignaali** (oma tyyppi, ei uusi taso):
+- Vahvistettu muutos tai maankäyttömuodon muutoksen ilmoitus osuu ≤ 50 m:n päähän
+  - liitteen IV(a) lajin havainnosta (tarkkuus ≤ 100 m, 2010–)
+  - 10 §:n elinympäristöstä, `HABITATCODE` > 0
+  - norosta tai lähteestä (MML:n maastotietokannan virtavesi- ja lähdekohteet)
+- Teksti: "alueelta on havaintoja / kirjattu elinympäristö", ei "suojelukohde tuhottu". Havainto ei todista lisääntymispaikkaa.
+- Rajoitteet:
+  - laji.fi karkeistaa sensitiiviset lajit, eikä ELY-keskusten liito-oravarekisteri ole kokonaan avoin, joten havainnon puuttuminen ei kerro mitään
+  - hakkuuvahti tarvitsee oman laji.fi-tokenin (ei Luontokartoittajan välityspalvelinta), lisenssit tarkistetaan (SOURCES.md)
+- Jatkotoimi: "pyydä YVA-selostuksen luontoselvitys / kysy ELY:ltä tai LVV:ltä, onko lisääntymispaikka rajattu".
+- Luontokartoittajasta voi siirtää VIRVA-määrittelyn (`VIRVA` ja `matchesVirva` tiedostossa `speciesObservationsData.js`), laji.fi:n warehouse-parametrit ja
+  habitat-WFS:n tulkinnan. Myöhemmin kohdesivulta voisi olla linkki "avaa alue Luontokartoittajassa".
+
+**Toteutettu 2026-10-21 (kohdat 1–2):**
+- Taso 4 ja tilanne `kynnys_useilla` laskevat hankealueella 60 kk:n ajalta (`l4_project_window_months`,
+  `alerts.l4_window_months`), muualla 24 kk.
+- Havaittu ala lasketaan ryhmän varhaisimmasta ilmoituksesta, ei koko 60 kk:n ajalta: yläraja ei kerää vuosien tavallisia hakkuita.
+- Kerran ylitetty tai mahdollisesti ylitetty taso 4 säilyy listalla (`_kept_level4`, `state.stored`, kenttä
+  `viimeksi_voimassa`), ellei saman lähteen tason 4 hälytys kata samaa aluetta.
+- Pyhäjoki nyt:
+  - "Lähestyy 200 ha:n YVA-kynnyksen: 199,9 ha ilmoitettu" (6 ilmoitusta 10/2024–8/2026)
+  - "Saattaa ylittää: 145–222 ha havaittu" (aiemmin 85–221 ha)

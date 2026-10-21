@@ -5,7 +5,8 @@ Hälytys on vihje tutkia asiaa, ei väite laittomuudesta. Tekstit pidetään neu
 Hälytyksen tietomalli (JSON) on sopimus käyttöliittymälle; kentät:
   id, alue, taso, tyyppi, otsikko, kuvaus, jatkotoimi, tapahtuma_pvm, pinta_ala_ha,
   pinta_alan_lahde (ilmoitettu|havaittu), korotukset[], prioriteetti (korkea|seuranta), hanke{}, todisteet[], geometria (GeoJSON, WGS84),
-  menetelma, sekä tilasta: tyokalu_nki_ensin, tila, huomio"""
+  menetelma, sekä tilasta: tyokalu_nki_ensin, tila, huomio, viimeksi_voimassa (vain säilytetyillä tason 4
+  hälytyksillä, jotka eivät enää täytä ehtoa)"""
 from __future__ import annotations
 
 import functools
@@ -387,14 +388,15 @@ def _px_ha() -> float:
     return config.params()["grid"]["resolution"] ** 2 / 1e4
 
 
-def observed_ha(area, geom, asof) -> float | None:
-    """Vahvistettu muutos (change.py) annetun alueen sisällä window_months ajalta asof-päivään."""
-    start = pd.Timestamp(asof) - pd.DateOffset(months=config.params()["alerts"]["window_months"])
+def observed_ha(area, geom, asof, start=None) -> float | None:
+    """Vahvistettu muutos (change.py) annetun alueen sisällä start-päivästä (oletus window_months) asof-päivään."""
+    if start is None:
+        start = pd.Timestamp(asof) - pd.DateOffset(months=config.params()["alerts"]["window_months"])
     m = confirmed(area, "vahvistus_pvm", geom, start, asof)
     return None if m is None else float(m.sum() * _px_ha())
 
 
-def observed_range(area, union, asof, p) -> tuple[float | None, float | None, object]:
+def observed_range(area, union, asof, p, start=None) -> tuple[float | None, float | None, object]:
     """Havaitun muutoksen vaihteluväli (PLAN §11, Ylen luvut): yläraja = vahvistettu ilmoitusalueilla
     + observed_buffer_m; alaraja = vahvistettu ilmoitusalueiden sisällä (ei puskuria) JA puuton
     viimeisimmässä selkeässä kuvassa. Palauttaa (alaraja, yläraja, alarajan kuvapäivä)."""
@@ -403,10 +405,11 @@ def observed_range(area, union, asof, p) -> tuple[float | None, float | None, ob
     from . import pysyvyys
     from .change import read_band
 
-    hi = observed_ha(area, union.buffer(p["observed_buffer_m"]), asof)
+    if start is None:
+        start = pd.Timestamp(asof) - pd.DateOffset(months=p["window_months"])
+    hi = observed_ha(area, union.buffer(p["observed_buffer_m"]), asof, start)
     if hi is None:
         return None, None, None
-    start = pd.Timestamp(asof) - pd.DateOffset(months=p["window_months"])
     m = confirmed(area, "vahvistus_pvm", union, start, asof)
     conf, tr = read_band(area.out_dir / "muutos.tif", "vahvistus_pvm")
     forest, _ = read_band(area.out_dir / "muutos.tif", "metsa")
@@ -420,7 +423,7 @@ def observed_range(area, union, asof, p) -> tuple[float | None, float | None, ob
     return min(float(treeless.sum() * _px_ha()), hi), hi, day
 
 
-def breakdown(area, union, asof, p) -> dict | None:
+def breakdown(area, union, asof, p, start=None) -> dict | None:
     """Ilmoitusalueiden erittely: yhtenäiset lohkot (yli l4_block_width_m leveät, vähintään l4_block_min_ha)
     ja muut (kapeat käytävät, pienet kuviot) sekä kunkin vahvistettu muutos ikkunan ajalta. Yksi luku
     sekoittaa muuten esimerkiksi tontin ja kilometrien johtokäytävän, joiden tekijä voi olla eri."""
@@ -438,7 +441,8 @@ def breakdown(area, union, asof, p) -> dict | None:
     k = int(p["l4_block_width_m"] / res) + 1
     wide = ndimage.binary_dilation(ndimage.binary_opening(ins, structure=np.ones((k, k))), iterations=2) & ins
     lab, n = ndimage.label(wide)
-    start = pd.Timestamp(asof) - pd.DateOffset(months=p["window_months"])
+    if start is None:
+        start = pd.Timestamp(asof) - pd.DateOffset(months=p["window_months"])
     ch = confirmed(area, "vahvistus_pvm", union, start, asof)
     px = _px_ha()
     blocks, rest = [], ins.copy()
@@ -730,26 +734,38 @@ def groups(gdf: gpd.GeoDataFrame, buffer_m: float) -> list[gpd.GeoDataFrame]:
     return out
 
 
+def l4_window_months(projects: list[dict], p: dict) -> int:
+    """Kertymän ikkuna. Hankealueella pidempi: osiin pilkottu raivaus (Pyhäjoki: 62 + 59 ha 10-12/2024,
+    lisää 2026) ei saa pudota pois summasta pelkän ajan kulumisen vuoksi (PLAN §14)."""
+    return p["l4_project_window_months"] if projects else p["window_months"]
+
+
 def level4(area, decl, projects, p, asof) -> list[dict]:
     asof_ts = pd.Timestamp(asof, tz="UTC")
-    win = decl[(decl.saapui >= asof_ts - pd.DateOffset(months=p["window_months"]))]
+    months = l4_window_months(projects, p)
+    win = decl[(decl.saapui >= asof_ts - pd.DateOffset(months=months))]
     luc = win[win.apply(lambda r: _is_luc(r, p), axis=1)] if len(win) else win
     buf = config.params()["cluster"]["buffer_m"]
     out = []
     for grp in groups(luc, buf):
-        out += _level4_group(area, grp, projects, p, asof, buf, decl.crs)
+        out += _level4_group(area, grp, projects, p, asof, buf, decl.crs, months)
     return out
 
 
-def _level4_group(area, luc, projects, p, asof, buf, crs) -> list[dict]:
+def _level4_group(area, luc, projects, p, asof, buf, crs, months=None) -> list[dict]:
+    months = months or p["window_months"]
     union = luc.union_all()
     decl_ha = union.area / 1e4  # yhdiste: päällekkäiset ilmoitukset eivät kerry kahdesti
     if decl_ha < 1:
         return []
     # Ryhmän pysyvä tunniste: varhaisin ryhmän ilmoitus
     anchor = luc.sort_values("saapui").FORESTUSEDECLARATIONNUMBER.iloc[0]
-    lo, hi, lo_day = observed_range(area, union, asof, p)
-    bd = breakdown(area, union, asof, p)
+    # Havaittu muutos tavallisesta ikkunasta tai ryhmän varhaisimmasta ilmoituksesta, kumpi aiempi. Koko pitkää
+    # ikkunaa ei käytetä: yläraja (+ puskuri) keräisi muuten vuosien tavallisia hakkuita ympäriltä.
+    start = min(pd.Timestamp(asof) - pd.DateOffset(months=p["window_months"]),
+                luc.saapui.min().tz_localize(None).normalize())
+    lo, hi, lo_day = observed_range(area, union, asof, p, start)
+    bd = breakdown(area, union, asof, p, start)
 
     out = []
     for lahde, ha in (("ilmoitettu", decl_ha), ("havaittu", hi)):
@@ -760,17 +776,19 @@ def _level4_group(area, luc, projects, p, asof, buf, crs) -> list[dict]:
         saattaa = lahde == "havaittu" and not ylittaa and ha >= p["l4_threshold_ha"]
         ala_txt = (f"{_fmt_ha(lo)}–{_fmt_ha(ha)}" if lahde == "havaittu" and lo is not None and lo < ha
                    else _fmt_ha(ha))
+        if not (ylittaa or saattaa) and round(ha) >= p["l4_threshold_ha"]:  # 199,9 ha ei saa näkyä "200 ha"
+            ala_txt = f"{ha:.1f}".replace(".", ",")
         hanke = projects[0]["nimi"] if projects else area.name
         vaihe = f" Hankkeen vaihe datakeskusrekisterissä: {projects[0]['vaihe_teksti']}." if projects else ""
         if lahde == "ilmoitettu":
-            perus = (f"Hankkeen tarkastelualueelle on {p['window_months']} kuukauden aikana tehty yhtenäisen alueen "
+            perus = (f"Hankkeen tarkastelualueelle on {months} kuukauden aikana tehty yhtenäisen alueen "
                      f"(kuviot alle {buf} m:n päässä toisistaan) metsänkäyttöilmoituksia, joissa hakkuun tarkoitus on "
-                     f"maankäyttömuodon muutos, yhteensä noin {_fmt_ha(ha)} ha ({len(luc)} ilmoitusta, päällekkäisyydet "
+                     f"maankäyttömuodon muutos, yhteensä noin {ala_txt} ha ({len(luc)} ilmoitusta, päällekkäisyydet "
                      f"poistettu). Ilmoitukset ovat aikomuksia.")
         else:
             perus = (f"Sentinel-2-aikasarjassa on havaittu ja vahvistettu metsänpeitteen muutos noin {ala_txt} ha:n "
-                     f"alalla näiden maankäyttömuodon muutosta koskevien ilmoitusten alueella {p['window_months']} "
-                     f"kuukauden aikana. Yläraja sisältää {p['observed_buffer_m']} m:n vyöhykkeen ilmoitusalueiden "
+                     f"alalla näiden maankäyttömuodon muutosta koskevien ilmoitusten alueella "
+                     f"{_fmt_d(start)} jälkeen. Yläraja sisältää {p['observed_buffer_m']} m:n vyöhykkeen ilmoitusalueiden "
                      f"ympärillä; alaraja vain ilmoitusalueiden sisältä ne pikselit, jotka ovat puuttomia "
                      + (f"viimeisimmässä selkeässä kuvassa ({_fmt_d(lo_day)})." if lo_day is not None else
                         "viimeisimmässä selkeässä kuvassa (sellaista ei ollut, joten alaraja puuttuu).")
@@ -801,7 +819,8 @@ def _level4_group(area, luc, projects, p, asof, buf, crs) -> list[dict]:
                           for n, h, s in zip(luc.FORESTUSEDECLARATIONNUMBER, luc.ha, luc.saapui)]
                          + ([{"lahde": "Sentinel-2 (Copernicus), oma muutostunnistus", "tunniste": "muutos.tif",
                               "url": None, "kuvaus": "vahvistettu muutos, ks. menetelmä"}] if lahde == "havaittu" else []),
-            "menetelma": (f"Taso 4: maankäyttömuodon muutosta koskevat ilmoitukset {p['window_months']} kk ikkunassa, "
+            "menetelma": (f"Taso 4: maankäyttömuodon muutosta koskevat ilmoitukset {months} kk ikkunassa "
+                          f"(hankealueella {p['l4_project_window_months']} kk, muualla {p['window_months']} kk), "
                           f"ryhmitelty {buf} m:n etäisyydellä yhtenäisiksi alueiksi; pinta-ala geometrioiden yhdisteestä "
                           f"(ilmoitettu) tai vahvistettu muutos ryhmän alueella + {p['observed_buffer_m']} m (havaittu). "
                           f"Raja {p['l4_approach_ha']} / {p['l4_threshold_ha']} ha. Yhtenäisyyden tulkinta on alustava."),
@@ -837,6 +856,29 @@ def _stable_ids(new: list[dict], previous: list[dict]) -> list[dict]:
                 break
     return new
 
+
+def _kept_level4(new: list[dict], previous: list[dict]) -> list[dict]:
+    """Kerran ylitetty YVA-kynnys ei katoa listalta, vaikka ilmoituksia putoaa ikkunasta tai aineistosta (PLAN §14):
+    aiempi tason 4 ylitys tai mahdollinen ylitys säilytetään, ellei saman lähteen tason 4 hälytys kata samaa aluetta."""
+    from shapely.geometry import shape
+
+    ids = {a["id"] for a in new}
+    cur = [(a["pinta_alan_lahde"], shape(a["geometria"])) for a in new if a["taso"] == 4]
+    out = []
+    for a in previous:
+        if a["taso"] != 4 or a["id"] in ids or not {"ylittaa_200ha", "saattaa_ylittaa_200ha"} & set(a["korotukset"]):
+            continue
+        g = shape(a["geometria"])
+        if not any(lahde == a["pinta_alan_lahde"] and cg.intersects(g) for lahde, cg in cur):
+            out.append(a)
+    return out
+
+
+def _kept_alert(a: dict) -> dict:
+    d = _fmt_d(a["viimeksi_voimassa"])
+    return {**a, "kuvaus": a["kuvaus"] + (f" Hälytys on säilytetty: kynnys ylittyi viimeksi {d} tehdyssä ajossa, mutta "
+                                          "osa ilmoituksista on sittemmin pudonnut tarkasteluikkunasta tai poistunut "
+                                          "aineistosta. Aiemmin ylitetty kynnys on edelleen merkityksellinen tieto.")}
 
 
 def run(area_name: str, asof: str | None = None) -> list[dict]:
@@ -876,6 +918,8 @@ def run(area_name: str, asof: str | None = None) -> list[dict]:
         con = state.connect()
         previous = [json.loads(r[0]) for r in con.execute("SELECT payload FROM alerts WHERE area = ?", (area.name,))]
         alerts = [state.upsert(con, a) for a in _stable_ids(alerts, previous)]
+        alerts += [_kept_alert(state.stored(con, a["id"])) for a in _kept_level4(alerts, previous)]
+        alerts.sort(key=lambda a: (a["prioriteetti"] == "seuranta", -a["taso"], a["tapahtuma_pvm"]))
         (area.out_dir / "halytykset.json").write_text(json.dumps(alerts, ensure_ascii=False, indent=1))
     for a in alerts:
         kor = f"  [{', '.join(a['korotukset'])}]" if a["korotukset"] else ""

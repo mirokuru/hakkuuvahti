@@ -139,7 +139,7 @@ def detect(area_name: str, current: list[dict] | None = None, sarja: dict | None
             perusteet, ["lvv", "vinkki"], today, exceeds)
 
     # 2. Kynnyksen ylitys useilla ilmoituksilla
-    win = decl[decl.saapui >= pd.Timestamp(today, tz="UTC") - pd.DateOffset(months=p["window_months"])]
+    win = decl[decl.saapui >= pd.Timestamp(today, tz="UTC") - pd.DateOffset(months=alerts.l4_window_months(projects, p))]
     luc = win[win.apply(lambda r: alerts._is_luc(r, p), axis=1)] if len(win) else win
     for grp in alerts.groups(luc, config.params()["cluster"]["buffer_m"]):
         union_ha = grp.union_all().area / 1e4

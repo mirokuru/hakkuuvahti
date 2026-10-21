@@ -55,6 +55,14 @@ def upsert(con: sqlite3.Connection, alert: dict) -> dict:
     return {**alert, "tyokalu_nki_ensin": first, "tila": status, "huomio": note}
 
 
+def stored(con: sqlite3.Connection, alert_id: str) -> dict:
+    """Tallennettu hälytys tilakenttineen sellaisenaan (ei päivitä last_seen-aikaa): viimeksi_voimassa = last_seen."""
+    first, last, status, note, payload = con.execute(
+        "SELECT first_seen, last_seen, status, note, payload FROM alerts WHERE id = ?", (alert_id,)).fetchone()
+    return {**json.loads(payload), "tyokalu_nki_ensin": first, "tila": status, "huomio": note,
+            "viimeksi_voimassa": last[:10]}
+
+
 def set_status(alert_id: str, status: str, note: str | None = None) -> None:
     if status not in STATUSES:
         raise ValueError(f"tila: {STATUSES}")

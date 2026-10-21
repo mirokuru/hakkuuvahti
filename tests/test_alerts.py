@@ -178,3 +178,29 @@ def test_breakdown_separates_block_from_corridor(tmp_path):
     assert abs(bd["muut"]["havaittu_ha"] - 24) < 3
     t = alerts.breakdown_text(bd, "havaittu", P)
     assert "yhdellä yhtenäisellä" in t and "käytävillä" in t and "ilmoittajaa" in t
+
+
+def test_level4_project_window_keeps_split_parts():
+    # Pyhäjoki-tyyppinen pilkkominen: 120 ha 10/2024 ja 90 ha 2026. 24 kk:n ikkunassa vanha osa putoaa pois,
+    # hankealueella (5 v) osat lasketaan yhteen.
+    d = _decl([_row("a", 120, [5], box(0, 0, 1000, 1200), saapui="2024-10-11"),
+               _row("b", 90, [5], box(1000, 0, 1900, 1000), saapui="2026-06-01")])
+    asof = "2026-10-21"
+    assert alerts.level4(_Area, d, [], P, asof) == []
+    out = alerts.level4(_Area, d, [{"vaihe": "rakenteilla", "nimi": "X", "vaihe_teksti": "rakenteilla"}], P, asof)
+    assert len(out) == 1 and out[0]["otsikko"].startswith("Ylittää") and abs(out[0]["pinta_ala_ha"] - 210) < 0.1
+
+
+def test_exceeded_level4_is_kept_when_it_drops_out():
+    from shapely.geometry import mapping
+
+    g = mapping(box(24.0, 64.0, 24.1, 64.1))
+    old = {"id": "x:4:ilmoitettu:a:200", "taso": 4, "pinta_alan_lahde": "ilmoitettu", "korotukset": ["ylittaa_200ha"],
+           "geometria": g}
+    approach = {**old, "id": "x:4:ilmoitettu:a:150", "korotukset": []}
+    assert alerts._kept_level4([], [old, approach]) == [old]
+    # Sama alue on yhä tasolla 4 (esim. pienempänä): uusi hälytys kertoo tilanteen, vanhaa ei toisteta
+    now = {**old, "id": "x:4:ilmoitettu:b:150", "korotukset": []}
+    assert alerts._kept_level4([now], [old]) == []
+    # Havaittu ei korvaa ilmoitettua
+    assert alerts._kept_level4([{**now, "pinta_alan_lahde": "havaittu"}], [old]) == [old]

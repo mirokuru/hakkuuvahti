@@ -93,6 +93,7 @@ alerts:
   l4_block_width_m: 100           # erittely: yhtenäinen lohko = yli 100 m leveä ja vähintään l4_block_min_ha
   l4_block_min_ha: 20
   window_months: 24
+  l4_project_window_months: 60    # hankealueella: pilkotut osat lasketaan yhteen 5 v ajalta (Pyhäjoki, PLAN §14)
   observed_buffer_m: 400          # havaittu muutos lasketaan ilmoitusalueilta + puskuri (kunnes cluster.py on valmis)
   # Hankkeen vaiheet (datakeskusrekisteri), joissa YVA tai kaava on kesken -> korotus
   yva_open_phases: [esiselvitys, kaavoitus, yva_vireilla]
