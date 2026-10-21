@@ -149,3 +149,49 @@ def test_habitat_alerts_outside_existing_alerts(tmp_path):
             lajit._treeless = orig
         assert a["prioriteetti"] == "seuranta" and ("kuvio_puuton" in a["korotukset"]) == puuton
         assert "10.10.2026" in a["kuvaus"] and ("harvennus" in a["kuvaus"]) == (not puuton)
+
+
+def test_registry_merged_with_declaration_and_alert_without_declaration(tmp_path):
+    import numpy as np
+
+    from hakkuuvahti import change
+
+    shape = (20, 20)
+    conf = np.full(shape, np.nan, dtype="float32")
+    conf[:10, :] = (np.datetime64("2026-03-01") - np.datetime64("1970-01-01")).astype(int)
+    grid = {"x": 400005 + 10 * np.arange(20), "y": 7000195 - 10 * np.arange(20)}
+    change.write_geotiff(tmp_path / "muutos.tif", {"vahvistus_pvm": conf, "metsa": np.ones(shape, "float32")},
+                         grid, "EPSG:3067")
+    reg = gpd.GeoDataFrame({"id": ["habitat.1", "habitat.2"], "SPECIALFEATURECODE": [623, 540], "AREA": [0.5, 0.5]},
+                           geometry=[box(400000, 7000150, 400100, 7000200),   # noro, ei ilmoitusta, muuttunut
+                                     box(400100, 7000150, 400200, 7000200)],  # sama kuin ilmoituskuvio b
+                           crs=3067)
+    reg.to_file(tmp_path / "ref.gpkg", layer=lajit.REKISTERI, driver="GPKG")
+
+    class A(_Area):
+        out_dir = cache_dir = tmp_path
+        bbox = (400000, 7000000, 400200, 7000200)
+
+    d = gpd.GeoDataFrame({"FORESTUSEDECLARATIONNUMBER": ["b"], "AREA": [0.5], "HABITATCODE": [7],
+                          "DETAILEDHABITATCODE": [540], "OTHERHABITATCODE": [None], "HABITATOPERATION": [None],
+                          "CUTTINGPURPOSE": [1], "CUTTINGREALIZATIONPRACTICE": [5],
+                          "DECLARATIONARRIVALDATE": ["2026-01-10"]},
+                         geometry=[box(400100, 7000150, 400200, 7000200)], crs=3067)
+    hab = lajit.all_habitats(A, d)
+    assert [(h["ilmoitus"], h.get("rekisteri", False), h.get("rekisterissa", False)) for h in hab] == [
+        ("b", False, True), (None, True, False)]
+    assert hab[1]["elinymparisto"] == "Noro" and hab[1]["vesilaki"] and hab[1]["ilmoitukset"] == []
+    got = {a["id"]: a for a in lajit.habitat_alerts(A, [], d, None, P)}
+    assert set(got) == {"testi:L:R1", "testi:L:b"}
+    a = got["testi:L:R1"]
+    # Ilmoitus b rajautuu kohteeseen: ei korotusta ei_ilmoitusta, mutta maininta viereisestä ilmoituksesta
+    assert "ei_ilmoitusta" not in a["korotukset"] and "rekisterin luontokohde" in a["otsikko"]
+    assert "ei ole tarkastelujakson aineistossa metsänkäyttöilmoitusta; viereiselle kuviolle on ilmoitus b" in a["kuvaus"]
+    a = {x["id"]: x for x in lajit.habitat_alerts(A, [], d.iloc[:0], None, P)}["testi:L:R1"]
+    assert "ei_ilmoitusta" in a["korotukset"]
+
+    # Pieni kuvio, jonka sisäosassa ei ole tarpeeksi pikseleitä: ei omaa hälytystä (reunavaikutus)
+    gpd.GeoDataFrame({"id": ["habitat.3"], "SPECIALFEATURECODE": [623], "AREA": [0.06]},
+                     geometry=[box(400000, 7000170, 400030, 7000190)], crs=3067).to_file(
+        tmp_path / "ref.gpkg", layer=lajit.REKISTERI, driver="GPKG")
+    assert lajit.habitat_alerts(A, [], d.iloc[:0], None, P) == []

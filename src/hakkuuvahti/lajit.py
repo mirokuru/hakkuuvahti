@@ -162,10 +162,10 @@ def _text(lajit: list[dict], habitats: list[dict], dist: float) -> str:
             nimi = h["elinymparisto"] or h["luontokohde"]
             lisa = (["metsälain 10 §:n erityisen tärkeä elinympäristö"] if h["metsalaki_10"] else []) + (
                 [f"lisäksi {_lc(h['luontokohde'])}"] if h["elinymparisto"] and h["luontokohde"] else [])
-            return f"{nimi} ({'; '.join(lisa + [f'ilmoitus {h['ilmoitus']}, kuvio {_fmt_ha(h['ha'])} ha'])})"
-        parts.append(" Hälytyksen alueen metsänkäyttöilmoituksiin on kirjattu luontokohteita: "
-                     f"{'; '.join(kohde(h) for h in habitats)}. Kirjaus tarkoittaa, että ilmoittaja tai Metsäkeskus on "
-                     "tunnistanut kohteen.")
+            return f"{nimi} ({'; '.join(lisa + [f'{_source(h)}, kuvio {_fmt_ha(h['ha'])} ha'])})"
+        parts.append(" Hälytyksen alueella on metsänkäyttöilmoituksiin kirjattuja tai Metsäkeskuksen rekisterin "
+                     f"luontokohteita: {'; '.join(kohde(h) for h in habitats)}. Kirjaus tarkoittaa, että ilmoittaja tai "
+                     "Metsäkeskus on tunnistanut kohteen.")
         parts += [_preserved_text(h) for h in habitats]
         if any(h["vesilaki"] for h in habitats):
             parts.append(" Luonnontilaisen noron, lähteen (ei Lapin maakunnassa) ja enintään hehtaarin lammen "
@@ -215,6 +215,63 @@ def habitats(decl: gpd.GeoDataFrame) -> list[dict]:
     return out
 
 
+REKISTERI = "metsalaki_kohteet"  # fetch_ref.REKISTERI
+
+
+def registry(area: config.Area, decl: gpd.GeoDataFrame) -> list[dict]:
+    """Metsäkeskuksen rekisterin metsälain 10 §:n kohteet (habitat-WFS) samassa muodossa kuin ilmoituskuviot.
+    Tyyppi on SPECIALFEATURECODE (uudessa tietomallissa HABITATCODE), sama koodisto kuin ilmoitusten
+    DETAILEDHABITATCODE. Kohteelle liitetään sen alueelle (≥ 10 %) tehdyt metsänkäyttöilmoitukset ja suurimman
+    päällekkäisen ilmoituskuvion hakkuutapa; `saapui` on varhaisimman tällaisen ilmoituksen saapumispäivä."""
+    import pyogrio
+
+    path = getattr(area, "cache_dir", None) and area.cache_dir / "ref.gpkg"
+    if not path or not path.exists() or REKISTERI not in pyogrio.list_layers(path)[:, 0]:
+        return []
+    g = gpd.read_file(path, layer=REKISTERI)
+    k = config._yaml("mki_koodisto.yaml")
+    out = []
+    for r in g.itertuples():
+        c = _code(getattr(r, "HABITATCODE", None) or getattr(r, "SPECIALFEATURECODE", None))
+        geom = r.geometry
+        if geom is None or geom.is_empty:
+            continue
+        cover = decl[decl.intersects(geom)] if len(decl) else decl
+        cover = cover.assign(osuus=cover.intersection(geom).area / geom.area) if len(cover) else cover
+        cover = cover[cover.osuus > 0.1].sort_values("osuus", ascending=False) if len(cover) else cover
+        cut = _code(cover.iloc[0].get("CUTTINGREALIZATIONPRACTICE")) if len(cover) else 0
+        saapui = pd.to_datetime(cover["DECLARATIONARRIVALDATE"]).min() if len(cover) else None
+        out.append({"ilmoitus": None, "rekisteri": True, "tunniste": str(r.id).removeprefix("habitat."),
+                    "ha": float(r.AREA or geom.area / 1e4), "geometry": geom,
+                    "saapui": str(saapui.date()) if saapui is not None and pd.notna(saapui) else None,
+                    "elinymparisto": k["detailedhabitatcode"].get(c, f"elinympäristökoodi {c}"),
+                    "metsalaki_10": True, "luontokohde": None, "toimenpide": None,
+                    "hakkuutapa": k["cuttingrealizationpractice"].get(cut) if cut else None,
+                    "ilmoitukset": sorted({str(x) for x in cover["FORESTUSEDECLARATIONNUMBER"]}) if len(cover) else [],
+                    # Ilmoitus rajautuu kohteeseen: kohde on usein rajattu hakkuukuvion ulkopuolelle
+                    "viereiset_ilmoitukset": sorted({str(x) for x in decl[decl.distance(geom) <= 20]
+                                                     ["FORESTUSEDECLARATIONNUMBER"]} - {str(x) for x in (
+                                                     cover["FORESTUSEDECLARATIONNUMBER"] if len(cover) else [])})
+                                             if len(decl) else [],
+                    "vesilaki": c in VESILAKI, "korottava": False})
+    return out
+
+
+def all_habitats(area: config.Area, decl: gpd.GeoDataFrame) -> list[dict]:
+    """Ilmoituskuviot ja rekisterin kohteet. Sama kohde kahteen kertaan (päällekkäin yli puolet pienemmästä)
+    näytetään ilmoituskuviona, jolle merkitään `rekisterissa`."""
+    hab = habitats(decl)
+    out = []
+    for r in registry(area, decl):
+        same = [h for h in hab if h["metsalaki_10"]
+                and h["geometry"].intersection(r["geometry"]).area > 0.5 * min(h["geometry"].area, r["geometry"].area)]
+        for h in same:
+            h["rekisterissa"] = True
+        if not same:
+            out.append(r)
+    return hab + out
+
+
 def preserved(area: config.Area, kohteet: list[dict], p: dict) -> None:
     """Säilyikö kirjattu kuvio: vahvistettu metsänpeitteen muutos (change.py, koko tarkastelujakso) kuvion
     metsäpikseleillä. Lisää kuhunkin kohteeseen kentän `sailyminen`. Tulos on varovainen: poimintahakkuu tai
@@ -246,6 +303,13 @@ def preserved(area: config.Area, kohteet: list[dict], p: dict) -> None:
         else:
             ch = f & np.isfinite(conf)
             share = float(ch.sum() / f.sum())
+            # Sisäosa ilman reunavyöhykettä: viereisen kuvion hakkuu sekoittuu 10 m:n pikseleissä pienen kuvion reunaan
+            inner = h["geometry"].buffer(-p["kuvio_reuna_m"])
+            fi = (features.rasterize([(inner, 1)], out_shape=conf.shape, transform=tr).astype(bool) & (forest > 0)
+                  if not inner.is_empty else np.zeros_like(f))
+            res["sisaosa_px"] = int(fi.sum())
+            if fi.any():
+                res["sisaosa_muuttunut_osuus"] = round(float((fi & np.isfinite(conf)).sum() / fi.sum()), 2)
             res.update(muuttunut_osuus=round(share, 2), muuttunut_ha=round(float(ch.sum() * px_ha), 2),
                        tila="muuttunut" if share >= p["kuvio_muuttunut"] else
                             "osittain" if share >= p["kuvio_osittain"] else "ei_muutosta")
@@ -271,6 +335,13 @@ def _treeless(area, mask, reference):
     return pysyvyys.latest_treeless(area.name, mask, reference, pd.Timestamp.today().normalize())
 
 
+def _source(h: dict) -> str:
+    """Mistä kohde on: ilmoitus (ja rekisteri) tai pelkkä Metsäkeskuksen rekisteri."""
+    if h.get("rekisteri"):
+        return "Metsäkeskuksen rekisteri"
+    return f"ilmoitus {h['ilmoitus']}" + (", myös Metsäkeskuksen rekisterissä" if h.get("rekisterissa") else "")
+
+
 def _preserved_text(h: dict) -> str:
     from .alerts import _fmt_d, _fmt_ha
 
@@ -278,7 +349,7 @@ def _preserved_text(h: dict) -> str:
     if s.get("tila") in ("muuttunut", "osittain"):
         osa = (f", arvioitu {_fmt_ha(s['arvioitu_ha'])} ha:n osalta {_fmt_ha(h['ha'])} ha:sta"
                if h["ha"] and s["arvioitu_ha"] < 0.9 * h["ha"] else "")
-        t = (f" Kuviolla {h['ilmoitus']} ({_lc(h['elinymparisto'] or h['luontokohde'])}{osa}) on vahvistettu "
+        t = (f" Kuviolla ({_source(h)}: {_lc(h['elinymparisto'] or h['luontokohde'])}{osa}) on vahvistettu "
              f"metsänpeitteen muutos {s['muuttunut_osuus']:.0%}:lla metsäpikseleistä (noin {_fmt_ha(s['muuttunut_ha'])} ha, "
              f"ensimmäinen vahvistus {_fmt_d(s['ensimmainen'])})")
         if h.get("hakkuutapa"):
@@ -315,7 +386,7 @@ def annotate(area: config.Area, alerts: list[dict], p: dict) -> list[dict]:
     dist = p["distance_m"]
     obs = observations(area)
     decl = declarations_raw(area)
-    hab = habitats(decl)
+    hab = all_habitats(area, decl)
     pv_layers = pienvedet.layers(area)
     if (obs is None or obs.empty) and not hab and pv_layers is None:
         return alerts
@@ -368,22 +439,33 @@ def habitat_alerts(area: config.Area, current: list[dict], decl: gpd.GeoDataFram
     taken = list(gpd.GeoSeries([shape(a["geometria"]) for a in current
                                 if a.get("geometria") and a["tyyppi"] != "lupasignaali"], crs=4326).to_crs(area.crs))
     inside = box(*area.bbox)
-    cand = [h for h in habitats(decl) if h["geometry"].intersects(inside)
+    cand = [h for h in all_habitats(area, decl) if h["geometry"].intersects(inside)
             and not any(_overlaps(h["geometry"], g) for g in taken)]
     preserved(area, cand, p)
     alku = pd.Timestamp(p["kuvio_halytys_alkaen"])
+    # Oma hälytys vain, kun myös kuvion sisäosa (ilman reunavyöhykettä) on muuttunut: pienillä kuvioilla
+    # viereisen kuvion hakkuu riittää muuten täyttämään ehdon (21.10.: rekisterikohteet rajattu usein hakkuun ulkopuolelle)
     hits = [h for h in cand if h["sailyminen"].get("tila") == "muuttunut"
-            and pd.Timestamp(h["sailyminen"]["ensimmainen"]) >= alku]
+            and pd.Timestamp(h["sailyminen"]["ensimmainen"]) >= alku
+            and h["sailyminen"].get("sisaosa_px", 0) >= p["kuvio_min_px"]
+            and h["sailyminen"].get("sisaosa_muuttunut_osuus", 0) >= p["kuvio_muuttunut"]]
     ap = config.params()["alerts"]
     luc = {str(r.FORESTUSEDECLARATIONNUMBER) for r in decl.itertuples()
            if _code(getattr(r, "CUTTINGPURPOSE", None)) in ap["l1_cutting_purposes"]
            or _code(getattr(r, "CUTTINGREALIZATIONPRACTICE", None)) in ap["l1_realization_practices"]}
+    # Ilmoituskuviot ilmoituksittain, rekisterin kohteet kukin omanaan
+    groups: dict[str, list[dict]] = {}
+    for h in hits:
+        groups.setdefault(f"R{h['tunniste']}" if h.get("rekisteri") else h["ilmoitus"], []).append(h)
     out = []
-    for ilmoitus in sorted({h["ilmoitus"] for h in hits}):
-        hs = [h for h in hits if h["ilmoitus"] == ilmoitus]
+    for key in sorted(groups):
+        hs = groups[key]
+        reg = hs[0].get("rekisteri", False)
+        ilmoitukset = sorted({i for h in hs for i in h.get("ilmoitukset", [])}) if reg else [key]
+        viereiset = sorted({i for h in hs for i in h.get("viereiset_ilmoitukset", [])})
         geom = unary_union([h["geometry"] for h in hs])
         on_zone = zone is not None and geom.intersects(zone)
-        is_luc = ilmoitus in luc
+        is_luc = any(i in luc for i in ilmoitukset)
         ha = sum(h["sailyminen"]["muuttunut_ha"] for h in hs)
         first = min(h["sailyminen"]["ensimmainen"] for h in hs)
         nimet = ", ".join(sorted({_lc(h["elinymparisto"] or h["luontokohde"]) for h in hs}))
@@ -398,43 +480,68 @@ def habitat_alerts(area: config.Area, current: list[dict], decl: gpd.GeoDataFram
               "puuton_pvm": min(s["puuton_pvm"] for s in ss)} if ss else {}
         puuton = pu.get("puuton_osuus", 0) >= p["kuvio_puuton"]
         puu_t = _treeless_text(pu).replace("kuvion", "kuvioiden" if len(hs) > 1 else "kuvion").replace("%", " %")
+        if reg:
+            otsikko = f"Metsäkeskuksen rekisterin luontokohde muuttunut: {nimet} ({_fmt_ha(ha)} ha)"
+            alku_t = (f"Metsäkeskuksen rekisterissä on metsälain 10 §:n erityisen tärkeä elinympäristö ({nimet}, "
+                      f"kuvio {_fmt_ha(hs[0]['ha'])} ha). "
+                      + (f"Kohteen alueelle on tehty metsänkäyttöilmoitus {', '.join(ilmoitukset)}. " if ilmoitukset
+                         else "Kohteen alueelle ei ole tarkastelujakson aineistossa metsänkäyttöilmoitusta"
+                         + (f"; viereiselle kuviolle on ilmoitus {', '.join(viereiset)} (kohde voi olla rajattu sen "
+                            "ulkopuolelle). " if viereiset else ". ")))
+            kuvio_t = "Kohteella"
+        else:
+            otsikko = f"Ilmoitukseen kirjattu luontokohde muuttunut: {nimet} ({_fmt_ha(ha)} ha)"
+            alku_t = (f"Metsänkäyttöilmoitukseen {key} (saapui {_fmt_d(hs[0]['saapui'])}) on kirjattu "
+                      f"{'metsälain 10 §:n erityisen tärkeä elinympäristö' if m10 else 'luontokohde'} ({nimet}). ")
+            kuvio_t = "Kuviolla"
         out.append({
-            "id": f"{area.name}:L:{ilmoitus}",
+            "id": f"{area.name}:L:{key}",
             "alue": area.name, "taso": 0, "tyyppi": "luontokohde",
-            "otsikko": f"Ilmoitukseen kirjattu luontokohde muuttunut: {nimet} ({_fmt_ha(ha)} ha)",
-            "kuvaus": (f"Metsänkäyttöilmoitukseen {ilmoitus} (saapui {_fmt_d(hs[0]['saapui'])}) on kirjattu "
-                       f"{'metsälain 10 §:n erityisen tärkeä elinympäristö' if m10 else 'luontokohde'} ({nimet}). "
-                       f"Kuviolla on vahvistettu metsänpeitteen muutos noin {_fmt_ha(ha)} ha:n alalla (ensimmäinen "
-                       f"vahvistus {_fmt_d(first)})."
-                       + (f" Kuviolle ilmoitettu hakkuutapa: {', '.join(tavat)}." if tavat else "")
+            "otsikko": otsikko,
+            "kuvaus": (alku_t + f"{kuvio_t} on vahvistettu metsänpeitteen muutos noin {_fmt_ha(ha)} ha:n alalla "
+                       f"(ensimmäinen vahvistus {_fmt_d(first)})."
+                       + (f" {'Ilmoitettu hakkuutapa' if reg else 'Kuviolle ilmoitettu hakkuutapa'}: {', '.join(tavat)}."
+                          if tavat else "")
                        + puu_t
-                       + (" Kuvio on hankevyöhykkeellä." if on_zone else "")
+                       + (" Kohde on hankevyöhykkeellä." if on_zone else "")
                        + (" Ilmoituksen tarkoitus on maankäyttömuodon muutos." if is_luc else "")
                        + " Muutos ei kerro, onko toimenpide ollut luvallinen: elinympäristön ominaispiirteiden "
                          "säilyttämisen ja mahdollisen poikkeusluvan arvioi Metsäkeskus."),
             "jatkotoimi": ("Tarkista muutos uusimmasta Sentinel-2-kuvasta; ortokuva näyttää yleensä tilanteen ennen "
-                           "muutosta. Kysy tarvittaessa "
-                           "Metsäkeskukselta, onko kohdetta käsitelty ilmoituksen mukaisesti ja onko sille myönnetty "
-                           "metsälain 11 §:n mukainen poikkeuslupa."),
+                           "muutosta. Kysy tarvittaessa Metsäkeskukselta, "
+                           + ("onko kohteen alueella tehty toimenpiteitä ilman metsänkäyttöilmoitusta tai muulla "
+                              "luvalla (esim. rakentaminen), " if reg and not ilmoitukset else
+                              "onko kohdetta käsitelty ilmoituksen mukaisesti ")
+                           + "ja onko sille myönnetty metsälain 11 §:n mukainen poikkeuslupa."),
             "tapahtuma_pvm": first,
             "pinta_ala_ha": round(ha, 1), "pinta_alan_lahde": "havaittu",
             "korotukset": ["luontokohde_muuttunut"] + (["hankevyohykkeella"] if on_zone else [])
                           + (["maankayttomuodon_muutos"] if is_luc else [])
                           + (["luontoarvo"] if any(h["korottava"] for h in hs) else [])
-                          + (["kuvio_puuton"] if puuton else []),
+                          + (["kuvio_puuton"] if puuton else [])
+                          + (["ei_ilmoitusta"] if reg and not ilmoitukset and not viereiset else []),
             "prioriteetti": "korkea" if on_zone or is_luc else "seuranta",
             "hanke": [], "geometria": _wgs(geom, area.crs),
             "luontoarvot": {"lajit": [], "elinymparistot": kohteet, "pienvedet": [], "etaisyys_m": p["distance_m"],
                             "teksti": _text([], kohteet, p["distance_m"]).strip()},
-            "todisteet": [{"lahde": "Suomen metsäkeskus, metsänkäyttöilmoitukset (CC BY 4.0)", "tunniste": ilmoitus,
-                           "url": METSAKESKUS_KARTTA,
-                           "kuvaus": f"{(h['elinymparisto'] or h['luontokohde'])}, kuvio {_fmt_ha(h['ha'])} ha"} for h in hs]
+            "todisteet": [({"lahde": "Suomen metsäkeskus, erityisen tärkeät elinympäristökuviot (CC BY 4.0)",
+                            "tunniste": f"habitat.{h['tunniste']}", "url": METSAKESKUS_KARTTA,
+                            "kuvaus": f"{h['elinymparisto']}, kuvio {_fmt_ha(h['ha'])} ha"} if reg else
+                           {"lahde": "Suomen metsäkeskus, metsänkäyttöilmoitukset (CC BY 4.0)", "tunniste": key,
+                            "url": METSAKESKUS_KARTTA,
+                            "kuvaus": f"{(h['elinymparisto'] or h['luontokohde'])}, kuvio {_fmt_ha(h['ha'])} ha"})
+                          for h in hs]
+                         + [{"lahde": "Suomen metsäkeskus, metsänkäyttöilmoitukset (CC BY 4.0)", "tunniste": i,
+                             "url": METSAKESKUS_KARTTA, "kuvaus": "ilmoitus kohteen alueella"}
+                            for i in (ilmoitukset if reg else [])]
                          + [{"lahde": "Sentinel-2 ja Sentinel-1 (Copernicus), oma muutostunnistus", "tunniste": "muutos.tif",
                              "url": None, "kuvaus": "vahvistettu muutos kuvion metsäpikseleillä"}],
             "menetelma": (f"Luontokohde: metsänkäyttöilmoitukseen kirjattu metsälain 10 §:n elinympäristö "
-                          f"(HABITATCODE) tai muu luontokohde (OTHERHABITATCODE), joka ei osu muuhun hälytykseen. "
+                          f"(HABITATCODE) tai muu luontokohde (OTHERHABITATCODE) tai Metsäkeskuksen rekisterin "
+                          f"erityisen tärkeä elinympäristö (habitat-rajapinta), joka ei osu muuhun hälytykseen. "
                           f"Vahvistettu muutos vähintään {p['kuvio_muuttunut']:.0%} kuvion metsäpikseleistä "
-                          f"tarkastelualueen sisällä, ensimmäinen vahvistus {_fmt_d(alku)} jälkeen. Puuton = NDVI "
+                          f"tarkastelualueen sisällä ja myös kuvion sisäosassa ({p['kuvio_reuna_m']} m reunavyöhyke "
+                          f"pois), ensimmäinen vahvistus {_fmt_d(alku)} jälkeen. Puuton = NDVI "
                           f"alle muuttumattoman metsän 10. persentiilin uusimmassa selkeässä kuvassa; merkintä, kun vähintään "
                           f"{p['kuvio_puuton']:.0%} kuvion metsäpikseleistä on puuttomia (avohakkuu erottuu näin "
                           f"harvennuksesta). Prioriteetti korkea hankevyöhykkeellä tai maankäyttömuodon muutoksen "

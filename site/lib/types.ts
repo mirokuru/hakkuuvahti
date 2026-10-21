@@ -36,7 +36,15 @@ export interface Laji {
 
 /** Metsänkäyttöilmoituksen kuvioon kirjattu luontokohde (Metsäkeskuksen koodisto, config/mki_koodisto.yaml). */
 export interface Luontokohde {
-  ilmoitus: string;
+  /** Ilmoitusnumero; null, kun kohde on vain Metsäkeskuksen rekisterissä */
+  ilmoitus: string | null;
+  /** Metsäkeskuksen rekisterin kohde (habitat-rajapinta) */
+  rekisteri?: boolean;
+  /** Ilmoituskuvio on myös rekisterissä */
+  rekisterissa?: boolean;
+  tunniste?: string;
+  /** Rekisterikohteen alueelle tehdyt ilmoitukset */
+  ilmoitukset?: string[];
   ha: number;
   /** Metsälain 10 §:n erityisen tärkeä elinympäristö (tarkenne, jos annettu) */
   elinymparisto?: string | null;

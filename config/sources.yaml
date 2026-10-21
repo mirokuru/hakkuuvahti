@@ -27,6 +27,15 @@ reference:
                CUTTINGREALIZATIONPRACTICE, DECLARATIONARRIVALDATE, VALID_NOW]
       # Havainto 2026-10-12: Muhoksen datakeskusalueen ilmoituksilla CUTTINGPURPOSE=5,
       # CUTTINGREALIZATIONPRACTICE=9. Koodien merkitys tarkistettava Metsäkeskuksen koodistosta.
+    habitat:
+      # Metsälain 10 §:n erityisen tärkeät elinympäristökuviot (Metsäkeskuksen rekisteri, uudet maastossa varmennettuja).
+      # SPECIALFEATURECODE = kohteen tyyppi (sama koodisto kuin ilmoitusten DETAILEDHABITATCODE, config/mki_koodisto.yaml);
+      # SPECIALFEATUREADDITIONALCODE (43) ja CUTTING-/SILVICULTURERESTRICTION (9) ovat vakioita (tarkistettu 21.10.2026,
+      # 384 kohdetta). Tietomalli 2.1.3 (2026): HABITATID, HABITATCODE; rajoituskentät poistuvat. Tarkista vaihdossa.
+      url: https://avoin.metsakeskus.fi/rajapinnat/v1/habitat/ows
+      service: WFS
+      layer: v1:habitat
+      geometry: GEOMETRY
     forestmask:
       url: https://avoin.metsakeskus.fi/rajapinnat/v2/forestmask/ows
       service: WFS          # myös WMS. WCS:ssä ei ole kattavuuksia.

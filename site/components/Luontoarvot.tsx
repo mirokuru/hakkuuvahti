@@ -13,6 +13,11 @@ export function asema(l: Laji): string {
 }
 
 export const kohdeNimi = (e: Luontokohde) => e.elinymparisto || e.luontokohde || "luontokohde";
+/** Ilmoitus tai Metsäkeskuksen rekisteri (rekisterikohteelle sen alueen ilmoitukset). */
+export function kohdeLahde(e: Luontokohde): string {
+  if (e.rekisteri) return `Metsäkeskuksen rekisteri${e.ilmoitukset?.length ? `; alueella ilmoitus ${e.ilmoitukset.join(", ")}` : "; alueella ei ilmoitusta"}`;
+  return `${e.ilmoitus}${e.rekisterissa ? " (myös rekisterissä)" : ""}`;
+}
 export function kohdeTyyppi(e: Luontokohde): string {
   const t = [e.metsalaki_10 ? "metsälain 10 §:n erityisen tärkeä elinympäristö" : "muu luontokohde"];
   if (e.elinymparisto && e.luontokohde) t.push(`lisäksi ${e.luontokohde.startsWith("Natura") ? e.luontokohde : e.luontokohde.toLowerCase()}`);
@@ -65,7 +70,7 @@ export function LuontoarvoList({ a }: { a: Pick<Alert, "luontoarvot"> }) {
         ))}
         {la.elinymparistot.map((e, i) => (
           <li key={`${e.ilmoitus}-${i}`} className={e.korottava ? "strong" : undefined}>
-            <b>{kohdeNimi(e)}</b>{` – ${kohdeTyyppi(e)}, ilmoitus ${e.ilmoitus}, kuvio ${fmtHa(e.ha)} ha`}
+            <b>{kohdeNimi(e)}</b>{` – ${kohdeTyyppi(e)}, ${e.rekisteri ? "" : "ilmoitus "}${kohdeLahde(e)}, kuvio ${fmtHa(e.ha)} ha`}
             {e.sailyminen && e.sailyminen.tila !== "ei_arvioitavissa" && `. Kuvio: ${sailyminen(e)}`}
           </li>
         ))}
@@ -125,7 +130,7 @@ function kohdeKoonti(alerts: Alert[]): KohdeRivi[] {
   const m = new Map<string, KohdeRivi>();
   for (const a of alerts) {
     for (const e of a.luontoarvot?.elinymparistot || []) {
-      const avain = `${e.ilmoitus}|${kohdeNimi(e)}|${e.ha}`;
+      const avain = e.rekisteri ? `R${e.tunniste}` : `${e.ilmoitus}|${kohdeNimi(e)}|${e.ha}`;
       const r = m.get(avain);
       if (r) { if (!r.halytykset.includes(a)) r.halytykset.push(a); } else m.set(avain, { ...e, avain, halytykset: [a] });
     }
@@ -174,15 +179,15 @@ export function LuontoarvoSection({ alerts }: { alerts: Alert[] }) {
         )}
         {!!kohteet.length && (
           <div className="scroll">
-            <h3 className="luonto-h">Metsänkäyttöilmoituksiin kirjatut luontokohteet</h3>
+            <h3 className="luonto-h">Kirjatut luontokohteet (metsänkäyttöilmoitukset ja Metsäkeskuksen rekisteri)</h3>
             <table className="data">
-              <thead><tr>{["Kohde", "Merkintä", "Ilmoitus", "Kuvio", "Säilyminen", "Hälytykset"].map((t) => <th key={t}>{t}</th>)}</tr></thead>
+              <thead><tr>{["Kohde", "Merkintä", "Lähde", "Kuvio", "Säilyminen", "Hälytykset"].map((t) => <th key={t}>{t}</th>)}</tr></thead>
               <tbody>
                 {kohteet.map((r) => (
                   <tr key={r.avain}>
                     <td>{r.korottava ? <b>{kohdeNimi(r)}</b> : kohdeNimi(r)}</td>
                     <td>{kohdeTyyppi(r)}{r.hakkuutapa ? `; ilmoitettu hakkuutapa: ${r.hakkuutapa.toLowerCase()}` : ""}{r.toimenpide ? `; toimenpide: ${r.toimenpide.toLowerCase()}` : ""}</td>
-                    <td>{r.ilmoitus}</td>
+                    <td>{kohdeLahde(r)}</td>
                     <td className="num">{fmtHa(r.ha)} ha</td>
                     <td className={r.sailyminen?.tila === "muuttunut" ? "warn" : undefined}>{sailyminen(r)}</td>
                     <td>{r.halytykset.map((a, i) => (
@@ -192,7 +197,7 @@ export function LuontoarvoSection({ alerts }: { alerts: Alert[] }) {
                 ))}
               </tbody>
             </table>
-            <p className="small">Kirjaus tarkoittaa, että ilmoittaja tai Metsäkeskus on tunnistanut kohteen. Säilyminen: vahvistettu metsänpeitteen muutos (Sentinel-2 ja -1, oma muutostunnistus) kuvion metsäpikseleillä tarkastelujakson aikana. Muuttunut = vähintään puolet, osittain = 15–50 %; pienellä kuviolla osa voi olla naapurikuvion hakkuun reunaa, ja varovainen poimintahakkuu jää usein havaitsematta. Puuton = osuus kuvion metsäpikseleistä, joiden NDVI on uusimmassa selkeässä Sentinel-2-kuvassa alle muuttumattoman metsän tavallisen vaihtelun; avohakkuun jälkeen se on yleensä yli puolet, harvennuksen jälkeen lähes nolla. Ilmoitettu hakkuutapa kertoo, mitä kuviolle on aiottu.{kohteet.some((r) => r.vesilaki) && ` ${VESILAKI}`} Koodisto: Suomen metsäkeskus.</p>
+            <p className="small">Kirjaus tarkoittaa, että ilmoittaja tai Metsäkeskus on tunnistanut kohteen. Metsäkeskuksen rekisteri (erityisen tärkeät elinympäristökuviot) on kerätty pääosin 1998–2011, uudet kohteet varmennetaan maastossa; rekisteristä puuttuu suuri osa kohteista. Säilyminen: vahvistettu metsänpeitteen muutos (Sentinel-2 ja -1, oma muutostunnistus) kuvion metsäpikseleillä tarkastelujakson aikana. Muuttunut = vähintään puolet, osittain = 15–50 %; pienellä kuviolla osa voi olla naapurikuvion hakkuun reunaa, ja varovainen poimintahakkuu jää usein havaitsematta. Puuton = osuus kuvion metsäpikseleistä, joiden NDVI on uusimmassa selkeässä Sentinel-2-kuvassa alle muuttumattoman metsän tavallisen vaihtelun; avohakkuun jälkeen se on yleensä yli puolet, harvennuksen jälkeen lähes nolla. Ilmoitettu hakkuutapa kertoo, mitä kuviolle on aiottu.{kohteet.some((r) => r.vesilaki) && ` ${VESILAKI}`} Koodisto: Suomen metsäkeskus.</p>
           </div>
         )}
         {!!pv.length && (

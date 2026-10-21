@@ -760,5 +760,22 @@ Ehdotus, **luontoarvosignaali** (oma tyyppi, ei uusi taso):
   saatavilla vain pyynnöstä; se ratkaisisi norot ja pienet purot. 21.10.: pienvesiä 28 hälytyksessä 263:sta,
   korotusta ei yhdessäkään (luonnontilaiset ennusteet hälytysten lähellä epätarkkoja). Lähdettä ei ole yhdenkään
   hälytyksen lähellä.
-- Avoinna: Syken puromaisuusaineiston pyyntö (norot), Metsäkeskuksen habitat-WFS,
+- **Metsäkeskuksen 10 §:n rekisteri (2026-10-21, habitat-WFS, `lajit.registry`):** `v1:habitat` on metsävaratiedon
+  vanhan mallin kuvioita. `SPECIALFEATURECODE` = kohteen tyyppi samalla koodistolla kuin ilmoitusten
+  `DETAILEDHABITATCODE` (618 puro, 602 vähäpuustoinen suo, 540 kallio, 623 noro, 614 lähde …);
+  `SPECIALFEATUREADDITIONALCODE` (43, kemera-koodistossa "erittäin tärkeä elinympäristö") ja rajoituskentät (9) ovat
+  vakioita kaikissa 384 tarkistetussa kohteessa, joten niistä ei saa lisätietoa. Uusi tietomalli 2.1.3 (2026):
+  `HABITATID`, `HABITATCODE`, rajoituskentät poistuvat; koodi lukee kumman tahansa. Aineisto kerätty pääosin
+  1998–2011, uudet kohteet maastossa varmennettuja, suuri osa kohteista puuttuu (tietotuotekuvaus).
+  Haku `fetch_ref`:n mukana (`metsalaki_kohteet`): 3 204 kohdetta 104 alueella. Kohde, joka on sama kuin ilmoituksen
+  10 §:n kuvio (päällekkäin yli puolet pienemmästä), näytetään ilmoituskuviona (`rekisterissa`). Rekisterikohteelle
+  liitetään sen alueen ilmoitukset ja suurimman päällekkäisen ilmoituskuvion hakkuutapa sekä ≤ 20 m:n päässä olevat
+  viereiset ilmoitukset (kohde on usein rajattu hakkuukuvion ulkopuolelle). Seuranta kuten ilmoituskuvioilla
+  (tunniste `<alue>:L:R<id>`), korotus `ei_ilmoitusta`, kun ilmoitusta ei ole kohteella eikä 20 m:n päässä.
+  **Reunavaikutus:** oma luontokohdehälytys nyt vain, jos myös kuvion sisäosa (10 m reuna pois, `kuvio_reuna_m`)
+  on muuttunut ≥ 50 % ja siinä on ≥ 10 pikseliä. Ilman tätä 13 rekisterihälytystä, joista monen sisäosassa 1–4
+  pikseliä. 21.10.: 39 luontokohdehälytystä (32 ilmoituskuviota, ennen 35; 7 rekisterikohdetta), 10 korkeaa;
+  rekisteristä korkeaksi hankevyöhykkeellä Hämeenlinna (rehevä korpi), Nokia (puro, ei ilmoitusta lähellä, puuton 0 %)
+  ja Vaala (puro). Pudonneista ilmoituskuvioista Nokian 0,2 ha:n puro (maankäyttömuodon muutos) oli korkea.
+- Avoinna: Syken puromaisuusaineiston pyyntö (norot),
   laji.fi-lisenssien kirjaus SOURCES.md:hen (aineistokohtainen, Pyhäjoella CC-BY).

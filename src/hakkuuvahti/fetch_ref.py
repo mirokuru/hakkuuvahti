@@ -22,6 +22,7 @@ PAGE = 5000
 # Kiinteistötunnukset poistetaan heti haun jälkeen (PLAN §9): Ryhdin lupa- ja rakennustiedoissa ne ovat mukana.
 PRIVATE = {"property_identifier", "sijaintikiinteisto"}
 PERMITS = "ryhti_lupa_rakennukset"
+REKISTERI = "metsalaki_kohteet"
 
 
 def first_seen(g: gpd.GeoDataFrame, out, layer: str) -> gpd.GeoDataFrame:
@@ -99,6 +100,8 @@ def run(area_name: str, margin_m: float = 2000) -> None:
     s = mk["forestusedeclaration"]
     jobs["metsankayttoilmoitukset"] = lambda: wfs_get(s["url"], s["layer"], s["geometry"], bbox, area.crs,
                                                       f"DECLARATIONARRIVALDATE >= '{decl_from}'")
+    h = mk["habitat"]
+    jobs[REKISTERI] = lambda: wfs_get(h["url"], h["layer"], h["geometry"], bbox, area.crs)
     s2 = mk["forestmask"]
     jobs["metsamaski"] = lambda: wfs_get(s2["url"], s2["layer"], s2["geometry"], bbox, area.crs)
 
