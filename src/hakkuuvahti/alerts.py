@@ -916,6 +916,8 @@ def run(area_name: str, asof: str | None = None) -> list[dict]:
         from . import lajit, state
 
         lajit.annotate(area, alerts, config.params()["lajit"])
+        alerts += lajit.habitat_alerts(area, alerts, declarations_raw(area),
+                                       project_zone(area, decl, projects, p, today), config.params()["lajit"])
 
         con = state.connect()
         previous = [json.loads(r[0]) for r in con.execute("SELECT payload FROM alerts WHERE area = ?", (area.name,))]

@@ -40,8 +40,9 @@ const KINDS: { key: string; label: string; code: string; test: (a: CardAlert) =>
   { key: "yva", label: "Lähellä YVA-rajaa", code: "4", test: (a) => a.taso === 4 },
   { key: "pysyva", label: "Ei metsity uudelleen", code: "B", test: (a) => a.taso === 5 },
   { key: "merkit", label: "Raivauksen merkkejä", code: "2", test: (a) => a.taso === 2 },
-  { key: "ilmoitus", label: "Metsänkäyttöilmoitus", code: "1", test: (a) => a.taso === 1 && a.tyyppi !== "lupasignaali" },
+  { key: "ilmoitus", label: "Metsänkäyttöilmoitus", code: "1", test: (a) => a.taso === 1 && a.tyyppi === "paperisignaali" },
   { key: "lupa", label: "Rakentamislupa", code: "1", test: (a) => a.tyyppi === "lupasignaali" },
+  { key: "luontokohde", label: "Luontokohde muuttunut", code: "L", test: (a) => a.tyyppi === "luontokohde" },
 ];
 const kindOf = (a: CardAlert) => KINDS.find((k) => k.test(a)) ?? KINDS[3];
 
@@ -208,7 +209,7 @@ function Detail({ a, tila }: { a: CardAlert; tila?: Tilat[string] }) {
     ["Hankkeen vaihe", h?.vaihe_teksti],
     ["Tapahtuma", fmtD(a.tapahtuma_pvm)],
     ["Työkalu näki", fmtD(a.tyokalu_nki_ensin)],
-    ["Laji", `${kindOf(a).label} (taso ${kindOf(a).code})`],
+    ["Laji", kindOf(a).code === "L" ? kindOf(a).label : `${kindOf(a).label} (taso ${kindOf(a).code})`],
   ];
   return (
     <div className="lz-detail">

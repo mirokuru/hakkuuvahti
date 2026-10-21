@@ -15,7 +15,7 @@ export function asema(l: Laji): string {
 export const kohdeNimi = (e: Luontokohde) => e.elinymparisto || e.luontokohde || "luontokohde";
 export function kohdeTyyppi(e: Luontokohde): string {
   const t = [e.metsalaki_10 ? "metsälain 10 §:n erityisen tärkeä elinympäristö" : "muu luontokohde"];
-  if (e.elinymparisto && e.luontokohde) t.push(`lisäksi ${e.luontokohde.toLowerCase()}`);
+  if (e.elinymparisto && e.luontokohde) t.push(`lisäksi ${e.luontokohde.startsWith("Natura") ? e.luontokohde : e.luontokohde.toLowerCase()}`);
   if (e.vesilaki) t.push("vesilaki 2:11 § voi soveltua");
   return t.join("; ");
 }

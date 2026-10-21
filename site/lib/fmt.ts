@@ -7,14 +7,15 @@ export const LEVELS: { key: string; label: string; test: (a: Pick<Alert, "taso" 
   { key: "2", label: "2 · Ensimmäiset merkit", test: (a) => a.taso === 2 },
   { key: "1p", label: "1 · Paperi", test: (a) => a.taso === 1 && a.tyyppi !== "lupasignaali" },
   { key: "1l", label: "1 · Lupa", test: (a) => a.tyyppi === "lupasignaali" },
+  { key: "L", label: "Luontokohde", test: (a) => a.tyyppi === "luontokohde" },
 ];
 
 type Lvl = Pick<Alert, "taso" | "tyyppi">;
 export const levelName = (a: Lvl) =>
-  a.taso === 4 ? "Taso 4 · YVA-kynnys" : a.taso === 5 ? "Taso B · Pysyvä muutos"
+  a.tyyppi === "luontokohde" ? "Luontokohde · Kirjattu kuvio muuttunut" : a.taso === 4 ? "Taso 4 · YVA-kynnys" : a.taso === 5 ? "Taso B · Pysyvä muutos"
     : a.taso === 2 ? "Taso 2 · Ensimmäiset merkit" : a.tyyppi === "lupasignaali" ? "Taso 1 · Lupasignaali" : "Taso 1 · Paperisignaali";
 export const shortLevel = (a: Lvl) =>
-  a.taso === 4 ? "Taso 4" : a.taso === 5 ? "Taso B" : a.taso === 2 ? "Taso 2" : a.tyyppi === "lupasignaali" ? "Lupa" : "Taso 1";
+  a.tyyppi === "luontokohde" ? "Luontokohde" : a.taso === 4 ? "Taso 4" : a.taso === 5 ? "Taso B" : a.taso === 2 ? "Taso 2" : a.tyyppi === "lupasignaali" ? "Lupa" : "Taso 1";
 const rank = (a: Lvl) => ({ 4: 0, 5: 1, 2: 2, 1: 3 } as Record<number, number>)[a.taso] ?? 4;
 
 export const TAG: Record<string, string> = {

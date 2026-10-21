@@ -101,3 +101,36 @@ def test_preserved_share_and_timing(tmp_path):
     lajit.preserved(A, k, P)
     assert k[0]["sailyminen"]["tila"] == "muuttunut" and k[0]["sailyminen"]["ennen_ilmoitusta_osuus"] == 1.0
     assert k[1]["sailyminen"]["tila"] == "ei_muutosta"
+
+
+def test_habitat_alerts_outside_existing_alerts(tmp_path):
+    import numpy as np
+
+    from hakkuuvahti import change
+
+    shape = (20, 20)
+    conf = np.full(shape, np.nan, dtype="float32")
+    conf[:10, :] = (np.datetime64("2026-03-01") - np.datetime64("1970-01-01")).astype(int)  # pohjoispuoli muuttunut
+    grid = {"x": 400005 + 10 * np.arange(20), "y": 7000195 - 10 * np.arange(20)}
+    change.write_geotiff(tmp_path / "muutos.tif", {"vahvistus_pvm": conf, "metsa": np.ones(shape, "float32")},
+                         grid, "EPSG:3067")
+
+    class A(_Area):
+        out_dir = tmp_path
+        bbox = (400000, 7000000, 400200, 7000200)
+
+    d = gpd.GeoDataFrame({"FORESTUSEDECLARATIONNUMBER": ["a", "b", "c"], "AREA": [0.5, 0.5, 0.5],
+                          "HABITATCODE": [1, 1, 1], "DETAILEDHABITATCODE": [614, 618, 618],
+                          "OTHERHABITATCODE": [None] * 3, "HABITATOPERATION": [None] * 3,
+                          "CUTTINGPURPOSE": [1, 5, 1], "CUTTINGREALIZATIONPRACTICE": [5, 9, 3],
+                          "DECLARATIONARRIVALDATE": ["2026-01-10"] * 3},
+                         geometry=[box(400000, 7000150, 400100, 7000200),   # a: muuttunut, ei hälytystä alla
+                                   box(400100, 7000150, 400200, 7000200),   # b: muuttunut, mutta hälytyksen alla
+                                   box(400000, 7000000, 400100, 7000050)],  # c: ei muutosta
+                         crs=3067)
+    current = [_alert("paperisignaali", box(400100, 7000100, 400200, 7000200))]
+    got = lajit.habitat_alerts(A, current, d, None, P)
+    assert [a["id"] for a in got] == ["testi:L:a"]
+    a = got[0]
+    assert a["tyyppi"] == "luontokohde" and a["prioriteetti"] == "seuranta" and "lähde" in a["otsikko"]
+    assert "avohakkuu" in a["kuvaus"] and a["tapahtuma_pvm"] == "2026-03-01"

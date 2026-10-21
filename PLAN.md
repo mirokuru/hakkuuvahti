@@ -731,7 +731,14 @@ Ehdotus, **luontoarvosignaali** (oma tyyppi, ei uusi taso):
   kuviolle, eli muutos vastaa ilmoitusta (10 §:n elinympäristön avohakkuu on silti merkityksellinen tieto); harvennus
   näkyy muutoksena yllättävän usein (13 muuttunut / 87), joten tunnistus ei erota hakkuutapoja. Hälytyksiin osuu vain
   Loviisa 2 (osittain, 26 % 1,7 ha:n osalta, muutos enimmäkseen ennen ilmoitusta).
-- Jatko: harkitse luontokohdekuvioiden seurantaa myös hälytysten ulkopuolella (10 §:n kohteen avohakkuu
-  maankäyttömuodon muutoksen ilmoituksessa) ja tarkistus ortokuvasta ennen kuin "muuttunut" nostetaan prioriteettiin.
+- **Luontokohdekuvioiden seuranta hälytysten ulkopuolella (2026-10-21, `lajit.habitat_alerts`):** oma hälytys
+  (taso 0, tyyppi `luontokohde`, tunniste `<alue>:L:<ilmoitus>`), kun tarkastelualueen kirjattu kuvio on muuttunut
+  (≥ 50 %), ensimmäinen vahvistus `kuvio_halytys_alkaen` (2025-01-01) jälkeen eikä kuvio ole (≥ 10 % alastaan) muun
+  hälytyksen alueella. Kuviot ryhmitellään ilmoituksittain. Prioriteetti korkea hankevyöhykkeellä tai
+  maankäyttömuodon muutoksen ilmoituksessa, muuten seuranta. Teksti: muutos ei kerro luvallisuutta; ominaispiirteet ja
+  metsälain 11 §:n poikkeusluvan arvioi Metsäkeskus. Ei takautuvissa ajoissa (aikajana ei näytä näitä).
+  21.10.: 35 hälytystä, 7 korkealla (mm. Joroinen 2: Natura 2000 -kuvio maankäyttömuodon muutoksen ilmoituksessa,
+  66 % muuttunut; Rovaniemi: 26 ha pienveden lähiympäristöä hankevyöhykkeellä).
+- Jatko: tarkistus ortokuvasta ennen kuin "muuttunut" nostetaan korkeaksi muualla kuin hankevyöhykkeellä.
 - Avoinna: noro- ja lähdekohteet (MML), Metsäkeskuksen habitat-WFS,
   laji.fi-lisenssien kirjaus SOURCES.md:hen (aineistokohtainen, Pyhäjoella CC-BY).
