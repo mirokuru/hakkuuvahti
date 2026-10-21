@@ -13,6 +13,7 @@ ei julkaista. Kohdat, joissa on merkintä **[tarkista]**, varmistetaan ennen jul
 | Ortokuvat, kiinteistörajat | Maanmittauslaitos | CC BY 4.0, API-avain | Maanmittauslaitos |
 | Datakeskushankkeet (hankelista) | [Datakeskushankkeiden kansallinen rekisteri](https://www.datakeskusrekisteri.fi/), `/data/hankkeet.json` | CC BY 4.0 (robots.txt sallii) | "Datakeskushankkeiden kansallinen rekisteri (www.datakeskusrekisteri.fi)" |
 | Kuntanumerot (`config/kunnat.yaml`) | Tilastokeskus, kuntaluokitus 1.1.2026 | CC BY 4.0 | Tilastokeskus |
+| Lajihavainnot (`lajit.py`) | Lajitietokeskus, laji.fi, julkinen tietovarasto (`api.laji.fi/warehouse`), henkilökohtainen API-token | Aineistokohtainen (`document.licenseId` tallennetaan; Pyhäjoella CC BY). Vain julkiset, karkeistamattomat havainnot (tarkkuus ≤ 100 m). **[tarkista API-käyttöehdot sovelluskäyttöön]** | Lajitietokeskus / laji.fi + aineiston tuottaja |
 | YVA-hankkeet | ymparisto.fi | **[tarkista käyttöehdot ja robots.txt ennen raavintaa]** | |
 
 ## Rajapintojen huomioita (tarkistettu 2026-10-12)

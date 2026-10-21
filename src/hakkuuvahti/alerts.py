@@ -913,7 +913,9 @@ def run(area_name: str, asof: str | None = None) -> list[dict]:
     alerts.sort(key=lambda a: (a["prioriteetti"] == "seuranta", -a["taso"], a["tapahtuma_pvm"]))
 
     if asof is None:
-        from . import state
+        from . import lajit, state
+
+        lajit.annotate(area, alerts, config.params()["lajit"])
 
         con = state.connect()
         previous = [json.loads(r[0]) for r in con.execute("SELECT payload FROM alerts WHERE area = ?", (area.name,))]

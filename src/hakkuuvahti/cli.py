@@ -27,6 +27,8 @@ def main(argv: list[str] | None = None) -> int:
     ke.add_argument("area")
     ke.add_argument("--until", help="vertailujakson loppu (oletus tänään); takautuvaan testaukseen")
     sub.add_parser("export", help="kaikkien alueiden hälytykset hälytyslistasivulle -> out/halytykset_export.json")
+    lj = sub.add_parser("lajit", help="hae laji.fi-havainnot välimuistiin (sisältyy ref-hakuun) ja päivitä hälytykset")
+    lj.add_argument("areas", nargs="*", help="oletus: kaikki alueet, joiden ensihaku on valmis")
     r = sub.add_parser("ref", help="hae viranomaisaineistot alueelle")
     r.add_argument("area")
     c = sub.add_parser("change", help="pohjataso + muutostunnistus")
@@ -80,6 +82,21 @@ def main(argv: list[str] | None = None) -> int:
 
         fetch_ref.run(args.area)
         return 0
+    if args.cmd == "lajit":
+        from . import alerts, lajit, paivitys
+
+        failed = []
+        for a in args.areas or paivitys.areas():
+            try:
+                lajit.run(a)
+                with paivitys._analysis_lock():
+                    alerts.run(a)
+            except Exception:  # noqa: BLE001 - yksi alue ei kaada koko ajoa
+                logging.getLogger("hakkuuvahti").exception("%s epäonnistui", a)
+                failed.append(a)
+        if failed:
+            print("epäonnistui:", " ".join(failed))
+        return 1 if failed else 0
     if args.cmd == "tilanteet":
         import json as _json
 

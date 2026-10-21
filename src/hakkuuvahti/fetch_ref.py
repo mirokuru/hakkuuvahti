@@ -110,6 +110,9 @@ def run(area_name: str, margin_m: float = 2000) -> None:
         for lname, ly in g["layers"].items():
             jobs[lname] = (lambda g=g, ly=ly: wfs_get(g["url"], ly["layer"], g["geometry"], bbox, area.crs,
                                                       extra=extra))
+    from . import lajit
+
+    jobs[lajit.LAYER] = lambda: lajit.fetch(bbox, area.crs)
     ry = src["ryhti"]
     from pyproj import Transformer
 

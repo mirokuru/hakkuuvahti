@@ -1,0 +1,215 @@
+"""Lajihavainnot (laji.fi) ja luontoarvosignaali (PLAN §14).
+
+Haku: laji.fi:n julkinen tietovarasto (warehouse/query/unit/list), ei viranomaisrajapintaa. Mukaan otetaan lajit,
+joilla on suojelun kannalta merkittävä hallinnollinen asema (VIRVA-rajauksen listat, Luontokartoittaja) tai jotka
+ovat uhanalaisia (CR/EN/VU), havainnot vuodesta 2010 ja sijainnin tarkkuus enintään 100 m. Karkeistetut
+sensitiivisten lajien havainnot jäävät tarkkuusrajan vuoksi pois, joten havainnon puuttuminen ei kerro mitään.
+
+Esilaskenta: alerts.run liittää hälytyksiin havainnot, jotka ovat enintään `lajit.distance_m` päässä hälytyksen
+alueesta (ilmoitus tai havaittu muutos), sekä metsänkäyttöilmoitusten kuviot, joilla on elinympäristömerkintä
+(HABITATCODE > 0). Havaintojen koordinaatteja ei viedä sivulle, vain laji, päivä ja etäisyys."""
+from __future__ import annotations
+
+import logging
+import os
+
+import geopandas as gpd
+import pandas as pd
+import requests
+
+from . import config
+
+log = logging.getLogger(__name__)
+WAREHOUSE = "https://api.laji.fi/warehouse/query/unit/list"
+LAJI_URL = "https://laji.fi/observation/list"
+PAGE = 500
+LAYER = "lajihavainnot"
+
+ANNEX_IV = "MX.habitatsDirectiveAnnexIV"
+SPECIAL = "MX.finlex160_1997_appendix4_specialInterest_2021"
+# VIRVA-rajauksen hallinnolliset listat (Luontokartoittaja, speciesObservationsData.js)
+ADMIN = [
+    "MX.finlex160_1997_appendix4_2021", SPECIAL, "MX.finlex160_1997_appendix2a", "MX.finlex160_1997_appendix2b",
+    "MX.finlex160_1997_appendix3a", "MX.finlex160_1997_appendix3b", "MX.finlex160_1997_appendix3c",
+    "MX.finlex160_1997_largeBirdsOfPrey", "MX.habitatsDirectiveAnnexII", ANNEX_IV,
+    "MX.birdsDirectiveStatusAppendix1",
+]
+THREATENED = ["CR", "EN", "VU"]
+SELECTED = ",".join([
+    "unit.unitId", "unit.linkings.taxon.id", "unit.linkings.taxon.vernacularName",
+    "unit.linkings.taxon.scientificName", "unit.linkings.taxon.latestRedListStatusFinland",
+    "unit.linkings.taxon.administrativeStatuses", "unit.linkings.taxon.sensitive",
+    "gathering.eventDate.begin", "gathering.interpretations.coordinateAccuracy",
+    "gathering.conversions.eurefCenterPoint", "document.collectionId", "document.licenseId",
+])
+COLUMNS = ["tunniste", "taksoni", "laji", "tieteellinen", "pvm", "tarkkuus_m", "uhanalaisuus", "liite_iv",
+           "erityisesti_suojeltava", "sensitiivinen", "aineisto", "lisenssi"]
+
+
+def _tail(uri: str | None) -> str | None:
+    return uri.rsplit("/", 1)[-1] if uri else None
+
+
+def _row(r: dict) -> dict:
+    u, g, d = r["unit"], r.get("gathering", {}), r.get("document", {})
+    t = u.get("linkings", {}).get("taxon", {})
+    adm = {_tail(s) for s in t.get("administrativeStatuses", [])}
+    pt = g.get("conversions", {}).get("eurefCenterPoint", {})
+    return {
+        "tunniste": u["unitId"], "taksoni": _tail(t.get("id")),
+        "laji": t.get("vernacularName", {}).get("fi") or t.get("scientificName"),
+        "tieteellinen": t.get("scientificName"),
+        "pvm": g.get("eventDate", {}).get("begin"),
+        "tarkkuus_m": g.get("interpretations", {}).get("coordinateAccuracy"),
+        "uhanalaisuus": (_tail(t.get("latestRedListStatusFinland", {}).get("status")) or "").removeprefix("MX.iucn") or None,
+        "liite_iv": ANNEX_IV in adm, "erityisesti_suojeltava": SPECIAL in adm,
+        "sensitiivinen": bool(t.get("sensitive")),
+        "aineisto": d.get("collectionId"), "lisenssi": _tail(d.get("licenseId")),
+        "x": pt.get("lon"), "y": pt.get("lat"),
+    }
+
+
+def _get(params: dict, headers: dict, tries: int = 3) -> dict:
+    """Tietovarasto on kaupunkialueilla (Espoo) toisinaan hidas: aikakatkaisu yritetään uudelleen."""
+    import time
+
+    for i in range(tries):
+        try:
+            r = requests.get(WAREHOUSE, params=params, headers=headers, timeout=180)
+            r.raise_for_status()
+            return r.json()
+        except (requests.Timeout, requests.ConnectionError) as e:
+            if i == tries - 1:
+                raise
+            log.warning("laji.fi: %s, yritetään uudelleen", type(e).__name__)
+            time.sleep(10 * (i + 1))
+
+
+def _query(bbox: tuple, token: str, **filters) -> list[dict]:
+    params = {"coordinates": f"{bbox[1]:.0f}:{bbox[3]:.0f}:{bbox[0]:.0f}:{bbox[2]:.0f}:EUREF:1",
+              "coordinateAccuracyMax": 100, "time": "2010-01-01/",
+              "recordQuality": "EXPERT_VERIFIED,COMMUNITY_VERIFIED,NEUTRAL",
+              "selected": SELECTED, "pageSize": PAGE, **filters}
+    headers = {"Authorization": f"Bearer {token}", "API-Version": "1"}
+    rows, page = [], 1
+    while page:
+        d = _get({**params, "page": page}, headers)
+        rows += [_row(x) for x in d.get("results", [])]
+        page = d.get("nextPage")
+    return rows
+
+
+def fetch(bbox: tuple, crs: str) -> gpd.GeoDataFrame:
+    """bbox = ETRS-TM35FIN (EPSG:3067). Hallinnollinen asema TAI uhanalaisuus (taxonAdminFiltersOperator=OR)."""
+    config.load_secrets()
+    token = os.environ.get("LAJI_API_TOKEN")
+    if not token:
+        raise RuntimeError("LAJI_API_TOKEN puuttuu (ks. config.load_secrets)")
+    rows = _query(bbox, token, administrativeStatusId=",".join(ADMIN), taxonAdminFiltersOperator="OR",
+                  redListStatusId=",".join(f"MX.iucn{c}" for c in THREATENED))
+    if not rows:
+        return gpd.GeoDataFrame({c: [] for c in COLUMNS}, geometry=[], crs=crs)
+    df = pd.DataFrame(rows).drop_duplicates("tunniste").dropna(subset=["x", "y"])
+    g = gpd.GeoDataFrame(df.drop(columns=["x", "y"]), geometry=gpd.points_from_xy(df.x, df.y), crs=3067)
+    return g.to_crs(crs)
+
+
+def observations(area: config.Area) -> gpd.GeoDataFrame | None:
+    """Välimuistin havainnot; None, jos lajihavaintoja ei ole haettu alueelle."""
+    import pyogrio
+
+    path = area.cache_dir / "ref.gpkg"
+    if not path.exists() or LAYER not in pyogrio.list_layers(path)[:, 0]:
+        return None
+    return gpd.read_file(path, layer=LAYER)
+
+
+def _fmt_dist(m: float) -> str:
+    # Havainnon sijainnin tarkkuus on enintään 100 m, joten aivan reunan lähellä oleva lasketaan alueelle
+    return "alueella tai sen reunalla" if m < 10 else f"{m:.0f} m päässä"
+
+
+def _summary(obs: pd.DataFrame) -> list[dict]:
+    """Lajeittain: havaintojen määrä, viimeisin päivä ja lyhin etäisyys."""
+    out = []
+    for (laji, taksoni), g in obs.groupby(["laji", "taksoni"]):
+        out.append({"laji": laji, "tieteellinen": g.tieteellinen.iloc[0], "taksoni": taksoni,
+                    "havaintoja": len(g), "viimeisin": max(g.pvm.dropna(), default=None),
+                    "etaisyys_m": round(float(g.etaisyys.min())), "liite_iv": bool(g.liite_iv.any()),
+                    "erityisesti_suojeltava": bool(g.erityisesti_suojeltava.any()),
+                    "uhanalaisuus": g.uhanalaisuus.dropna().iloc[0] if g.uhanalaisuus.notna().any() else None,
+                    "url": f"{LAJI_URL}?taxonId={taksoni}"})
+    return sorted(out, key=lambda s: (not s["liite_iv"], not s["erityisesti_suojeltava"], s["etaisyys_m"]))
+
+
+def _text(lajit: list[dict], habitats: list[dict], dist: float) -> str:
+    from .alerts import _fmt_d
+
+    parts = []
+    if lajit:
+        def one(s):
+            tag = ("luontodirektiivin liite IV" if s["liite_iv"] else "erityisesti suojeltava" if s["erityisesti_suojeltava"]
+                   else f"uhanalaisuus {s['uhanalaisuus']}" if s["uhanalaisuus"] in THREATENED else "suojelullinen asema")
+            return f"{s['laji']} ({tag}; {_fmt_dist(s['etaisyys_m'])}, viimeksi {_fmt_d(s['viimeisin']) if s['viimeisin'] else 'ei päivää'})"
+        parts.append(f" Alueelta tai enintään {dist:.0f} m:n päästä on laji.fi:ssä havaintoja suojelun kannalta "
+                     f"merkittävistä lajeista: {'; '.join(one(s) for s in lajit)}.")
+        if any(s["liite_iv"] for s in lajit):
+            parts.append(" Luontodirektiivin liitteen IV lajien lisääntymis- ja levähdyspaikkojen hävittäminen ja "
+                         "heikentäminen on kielletty (LsL 78 §) pinta-alasta riippumatta. Havainto ei yksin osoita "
+                         "lisääntymis- tai levähdyspaikkaa.")
+    if habitats:
+        parts.append(f" Metsänkäyttöilmoituksissa on {len(habitats)} kuviolla elinympäristömerkintä "
+                     f"(ilmoitukset {', '.join(sorted({h['ilmoitus'] for h in habitats}))}).")
+    return "".join(parts)
+
+
+def annotate(area: config.Area, alerts: list[dict], p: dict) -> list[dict]:
+    """Liittää hälytyksiin kentän `luontoarvot` (lajit, elinympäristöt), lisää kuvaukseen tekstin ja korotuksen
+    `luontoarvo`, kun lähellä on liitteen IV tai erityisesti suojeltavan lajin havainto. Lupasignaalit ohitetaan:
+    niiden alue on rakennusten sijainti, ei raivattava metsä."""
+    from shapely.geometry import shape
+
+    from .alerts import declarations_raw
+
+    dist = p["distance_m"]
+    obs = observations(area)
+    decl = declarations_raw(area)
+    hab = decl[pd.to_numeric(decl.get("HABITATCODE"), errors="coerce").fillna(0) > 0] if len(decl) else decl
+    if (obs is None or obs.empty) and hab.empty:
+        return alerts
+    for a in alerts:
+        if a["tyyppi"] == "lupasignaali" or not a.get("geometria"):
+            continue
+        geom = gpd.GeoSeries([shape(a["geometria"])], crs=4326).to_crs(area.crs).iloc[0]
+        lajit = []
+        if obs is not None and not obs.empty:
+            near = obs[obs.distance(geom) <= dist].copy()
+            if len(near):
+                near["etaisyys"] = near.distance(geom)
+                lajit = _summary(near)
+        habitats = [{"ilmoitus": str(r.FORESTUSEDECLARATIONNUMBER), "koodi": int(r.HABITATCODE)}
+                    for r in hab[hab.intersects(geom)].itertuples()] if not hab.empty else []
+        if not lajit and not habitats:
+            continue
+        a["luontoarvot"] = {"lajit": lajit, "elinymparistot": habitats, "etaisyys_m": dist}
+        a["kuvaus"] += _text(lajit, habitats, dist)
+        if any(s["liite_iv"] or s["erityisesti_suojeltava"] for s in lajit):
+            a["korotukset"] = a["korotukset"] + ["luontoarvo"]
+        if lajit:
+            a["todisteet"] = a["todisteet"] + [{
+                "lahde": "Lajitietokeskus, laji.fi (julkiset havainnot, aineistokohtainen lisenssi)",
+                "tunniste": s["tieteellinen"], "url": s["url"],
+                "kuvaus": f"{s['laji']}: {s['havaintoja']} havaintoa, lähin {_fmt_dist(s['etaisyys_m'])}"} for s in lajit]
+    return alerts
+
+
+def run(area_name: str, margin_m: float = 2000) -> int:
+    """Vain lajihavainnot välimuistiin (ref.gpkg), esim. kun aiemmin haetuille alueille lisätään havainnot
+    ennen seuraavaa viikkoajoa. Samat rajat kuin fetch_ref.run."""
+    area = config.area(area_name)
+    b = area.bbox
+    g = fetch((b[0] - margin_m, b[1] - margin_m, b[2] + margin_m, b[3] + margin_m), area.crs)
+    log.info("%-20s %5d lajihavaintoa", area_name, len(g))
+    if len(g):
+        g.to_file(area.cache_dir / "ref.gpkg", layer=LAYER, driver="GPKG")
+    return len(g)

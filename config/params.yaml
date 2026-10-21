@@ -120,6 +120,10 @@ alerts:
   # Takautuva testi: ilmoituksen oletettu julkaisuviive saapumisesta (Muhos: ~10 pv)
   publish_lag_days: 10
 
+# Luontoarvosignaali (lajit.py, PLAN §14): laji.fi-havainnot ja ilmoitusten elinympäristömerkinnät hälytyksen lähellä
+lajit:
+  distance_m: 50                  # havainto enintään näin kaukana hälytyksen alueesta (tarkkuus <= 100 m)
+
 # Havaitut tilanteet (tilanteet.py): havaintojen yhdistelmät, joista pyydetään viranomaisen arvio
 tilanteet:
   clearing_ha: 50       # raivaus ennen YVA:n päättymistä: havaittu vähintään
