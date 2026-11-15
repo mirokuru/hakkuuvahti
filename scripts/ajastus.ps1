@@ -5,7 +5,7 @@
 $name = "Hakkuuvahti-viikkoajo"
 $distro = "Ubuntu"
 $user = "miro"
-$script = "/home/miro/ymparistovahti/scripts/viikkoajo.sh"
+$script = "/home/miro/code/ymparistovahti/scripts/viikkoajo.sh"
 
 # conhost --headless: ei konsoli-ikkunaa ajon ajaksi
 $action = New-ScheduledTaskAction -Execute "$env:WINDIR\System32\conhost.exe" `
