@@ -46,6 +46,11 @@ def load(area: config.Area, month: pd.Period, items: list) -> xr.Dataset | None:
     # framet yhdistyvät mutta eri ratoja ei sekoiteta.
     groups: dict[tuple, list] = defaultdict(list)
     for it in items:
+        # PC merkitsi (11/2026, myös vanhat kohteet) vh-assetin rooleiksi ["data", "overview"];
+        # odc.stac ohittaa overview-roolin assetit kaistoina -> "No such band/alias: vh"
+        for b in src["bands"]:
+            if b in it.assets and it.assets[b].roles:
+                it.assets[b].roles = [r for r in it.assets[b].roles if r != "overview"]
         groups[(it.datetime.date(), it.properties["sat:relative_orbit"])].append(it)
 
     layers = []
